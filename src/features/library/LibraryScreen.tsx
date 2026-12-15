@@ -79,7 +79,7 @@ export function LibraryScreen({ lib, covered }: { lib: Library; covered: boolean
           )}
           {records.length > 0 && (view === 'grid'
             ? <RecordGrid records={records} showFolderHeaders={folder === 0} lib={lib} hidden={covered} />
-            : <ShelfView records={records} showFolderHeaders={folder === 0} lib={lib} />)}
+            : <ShelfView records={records} filterId={folder} covered={covered} />)}
         </motion.div>
       </AnimatePresence>
       <p className="small muted last-sync">Last synced {relativeTime(meta?.lastSync)}</p>
