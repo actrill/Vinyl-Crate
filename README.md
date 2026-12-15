@@ -6,8 +6,14 @@ Crate is a personal Android app for browsing your Discogs vinyl collection and f
 - **Inspect it in 3D.** Turn the jacket over, pull the record out, flip it to side B and spin it.
 - **See what Discogs knows** about your copy: pressing details, conditions, credits, matrix numbers and prices.
 - **Get a reminder** on the anniversary of an album's release.
+- **Flip through a shelf** of covers in 3D, or let a **Listening Session** pick records for tonight.
+- **Hear a track:** previews play while the record spins on a turntable and the needle drops on the right groove.
+- **Open gatefold sleeves**, fill in **exact release dates**, and **browse all of Discogs**.
+- **Updates itself** from this repository's GitHub Releases.
 
-Crate only *reads* from Discogs. It never moves, edits or deletes anything in your account. It has no accounts, no server and no tracking. Your Discogs token stays on your phone.
+Crate only *reads* from Discogs. It never moves, edits or deletes anything in your account, and Browse never adds anything to your collection or wantlist. It has no accounts, no server and no tracking. Your Discogs token, and the optional GitHub token and YouTube key, stay on your phone.
+
+Besides Discogs, Crate talks only to: GitHub (to check for updates), MusicBrainz and Wikidata (release dates), and YouTube and iTunes (track previews). None of them receive your Discogs token or anything about your collection beyond the album or track being looked up.
 
 ---
 
@@ -19,8 +25,10 @@ Crate only *reads* from Discogs. It never moves, edits or deletes anything in yo
    - [Build on your own computer](#build-on-your-own-computer)
    - [Install path A: USB cable with adb](#install-path-a-usb-cable-with-adb)
    - [Install path B: copy the APK to your phone](#install-path-b-copy-the-apk-to-your-phone)
+   - [Updates inside the app](#updates-inside-the-app)
 3. [Your signing key: create it once, keep it forever](#3-your-signing-key-create-it-once-keep-it-forever)
 4. [Using Crate](#4-using-crate)
+   - [Optional: a YouTube API key for more previews](#optional-a-youtube-api-key-for-more-previews)
 5. [What the Discogs API can and can't do](#5-what-the-discogs-api-can-and-cant-do)
 6. [Trying it in a desktop browser](#6-trying-it-in-a-desktop-browser)
 7. [For developers](#7-for-developers)
@@ -51,11 +59,11 @@ There are two ways to get a signed APK:
 
 ### Automatic builds with GitHub Actions (recommended)
 
-The workflow in `.github/workflows/android-release.yml` runs on every push to the `main` branch. It runs the tests, builds a signed APK, and publishes it as a GitHub Release named like `Crate 1.0.12` with a file called `crate.apk`.
+The workflow in `.github/workflows/android-release.yml` runs on every push to the `main` branch. It runs the checks, builds a signed APK, and publishes it as a GitHub Release named like `Crate 1.1.3` with a file called `crate.apk`. Crate on your phone finds these releases and updates itself (see [Updates inside the app](#updates-inside-the-app)).
 
 **One-time setup**
 
-1. Put this project in a GitHub repository. A **private** repository keeps your releases private too.
+1. Put this project in a GitHub repository. A **private** repository keeps your releases private too, but then the in-app updater needs a read-only GitHub token (see [Updates inside the app](#updates-inside-the-app)).
 2. Create your signing key by following [section 3](#3-your-signing-key-create-it-once-keep-it-forever).
 3. Turn the keystore file into text that GitHub can store. Run one of these in the folder that holds `crate-release.jks`:
 
@@ -147,6 +155,28 @@ Then:
 4. Tap **Install**. If Play Protect warns that it doesn't recognise the app, choose **More details → Install anyway**. This happens because Crate is your own app and isn't from the Play Store.
 5. Optionally, switch **Allow from this source** off again afterwards. You'll be asked again for the next update.
 
+### Updates inside the app
+
+From version 1.1, Crate updates itself. Once a day when you open it (and whenever you tap **Settings → App updates → Check for updates**), it asks GitHub for this repository's latest release. If it's newer, a small banner says **Version X is available** with the release notes and an **Update** button. Crate downloads `crate.apk` with a progress bar, checks its SHA-256 checksum, and hands it to Android's installer. The downloaded file is deleted afterwards.
+
+The first time, Android asks you to allow Crate to install apps:
+
+1. Tap **Update**. Crate explains the next step and opens the right settings page.
+2. Turn on **Allow from this source** for Crate, then press Back.
+3. Tap **Update** again and confirm **Update** in Android's dialog.
+
+Your data stays. Updates must be signed with the same key (see [section 3](#3-your-signing-key-create-it-once-keep-it-forever)); the GitHub workflow always uses it.
+
+**Optional: a GitHub token.** The repository is public, so Crate needs no token to check for updates. If you ever make the repository private, Crate needs a read-only token:
+
+1. On GitHub, open **Settings → Developer settings → Personal access tokens → Fine-grained tokens** ([direct link](https://github.com/settings/personal-access-tokens/new)).
+2. **Token name:** `Crate updates`. **Expiration:** up to a year (set a reminder to renew it).
+3. **Repository access:** *Only select repositories* → this repository.
+4. **Permissions → Repository permissions → Contents:** *Read-only*. Leave everything else at *No access*.
+5. **Generate token**, copy it, and paste it into **Settings → App updates → GitHub token** in Crate.
+
+The token is stored on your phone only, like the Discogs token, and is only ever sent to api.github.com.
+
 ---
 
 ## 3. Your signing key: create it once, keep it forever
@@ -194,7 +224,24 @@ If you use GitHub Actions, the secret is a third copy, but GitHub never lets you
 
 Automatic parsing gets some names wrong. Fix them under **Settings → Sort names**. The shelf re-sorts immediately, and your edits survive every sync.
 
-**Shelf view.** The button at the top of the library switches between the cover grid and a shelf of spines in shelf order. The spine colours come from each cover.
+**Shelf view.** The button at the top of the library switches between the cover grid and a 3D shelf: one row of sleeves in shelf order, with the centre record facing you. Swipe to flip through (it keeps gliding and settles on a record). Tap the centre record to open it, or tap another to bring it to the centre. The folder tabs filter the shelf to one folder or **All**. A quiet caption shows the artist, title and shelf position.
+
+**Listening Sessions.** Tap **Session** next to the folder tabs. Choose how many records (2–10), from all folders or one, and optionally a mood. Crate spins the shelf, lands on a record and lifts it into a tray, one pick at a time (tap **Skip animation** to jump ahead). Picks never repeat within a session and avoid your last three sessions when possible. In the tray you can open a record, check it off once it's played, re-roll one pick, remove it, shuffle the order or start over. Moods are lists of Discogs styles; change them under **Settings → Moods**. If too few records match, Crate says so and offers to fill the rest from the whole folder.
+
+**Track previews.** Pull up the liner notes and tap the play button next to a track. The record moves to a turntable, the tonearm drops at that track's groove, and the needle moves inward as it plays. Pause lifts the needle; stop returns the arm. Crate looks for a preview in this order:
+
+1. YouTube videos that the Discogs release page links to, matched to the track by title. A full-album video jumps to the track when its timestamps are known; otherwise it's labelled *Full album video*.
+2. A YouTube search, if you've added your own YouTube API key (see below).
+3. A 30-second iTunes clip. These may not start at the beginning of the track.
+4. Otherwise *No preview available*, with a button to search YouTube.
+
+YouTube plays in a visible player card above the turntable. If a video can't be embedded, tap **Open in YouTube**. Choose 30 s, 60 s or full-length previews in **Settings → Track previews**. Only one track plays at a time, and playback stops when you leave the record.
+
+**Gatefolds.** Records whose Discogs format says *Gatefold* show **Sleeve: Gatefold**. Tag the photos of the inside in the images sheet: *Inside left*, *Inside right*, or *Inside spread* for a photo of the whole opened sleeve (wide photos are guessed as the spread). Then tap **Open gatefold**, or drag the cover's right edge to the left, and it opens like a book.
+
+**Exact release dates.** When Discogs only has a year, Crate looks the album up on MusicBrainz, then Wikidata, after each sync (slowly, one request a second). A date is only used if its year matches Discogs. One year off is used but flagged, and listed under **Settings → Dates needing attention**, where you can confirm it or type the right date. The record's details say where each date came from. Crate never makes a date up.
+
+**Browse.** The Browse tab searches all of Discogs: releases, albums (masters) or artists, filtered by format (Vinyl by default), year and label. Each result shows whether that pressing is in your collection, or whether you own another pressing of the same album. Tap a result for the same 3D view, details, prices and previews, with an **Open in Discogs** link. Browse results are kept for a week. Browse never adds anything to your Discogs collection or wantlist.
 
 **The record screen.**
 
@@ -203,10 +250,22 @@ Automatic parsing gets some names wrong. Fix them under **Settings → Sort name
 - **Flip over** shows the back cover.
 - Drag up from the top edge of the jacket, or tap **Take out record**, to slide the record out. Then drag in a circle to spin the disc, or tap **Flip to side B**.
 - Pull up the sheet at the bottom for the liner notes: release details, your copy, prices, tracklist, credits and identifiers. Tap a musician's name to find their other records in your collection.
-- Discogs doesn't say which photo is the back cover or a label. If Crate guesses wrong, tap the images button at the top right to tag each photo as Front, Back, Label A or Label B.
+- Discogs doesn't say which photo is the back cover or a label. If Crate guesses wrong, tap the images button at the top right to tag each photo as Front, Back, Label A or Label B (and, for gatefolds, the inside).
 - With Android's **Remove animations** setting on, Crate swaps the physics for simple changes and adds turn buttons.
 
 **Anniversaries.** Turn on reminders in **Settings → Release anniversaries**. Android asks for notification permission at that moment, not before. Crate schedules a notification at your chosen time (9:00 a.m. by default) on each album's original release date. For reissues it uses the date of the original release, not the reissue. Notifications only go out for records with a full date. Records where Discogs only has a year appear under **This year's anniversaries** instead. Open any record and use **Add exact release date** if you know it. Milestones (10, 25, 50, 60, 75 and 100 years) stand out, and you can limit reminders to milestones only. Tapping a notification opens that record.
+
+### Optional: a YouTube API key for more previews
+
+Without a key, previews come from the videos linked on each Discogs release, plus iTunes clips. With your own free YouTube Data API key, Crate can also search YouTube for other tracks. It searches at most 90 times a day (YouTube's free daily quota is 100 searches) and remembers each answer for 30 days.
+
+1. Go to the [Google Cloud console](https://console.cloud.google.com/) and create a project (for example, *Crate*).
+2. Open **APIs & Services → Library**, search for **YouTube Data API v3**, and click **Enable**.
+3. Open **APIs & Services → Credentials → Create credentials → API key**.
+4. Click the new key and, under **API restrictions**, choose **Restrict key** → *YouTube Data API v3*. Save.
+5. Copy the key and paste it into **Settings → Track previews → YouTube API key** in Crate.
+
+The key stays on your phone. If it leaks, delete it in the console and create a new one.
 
 **Settings** also has **Disconnect**, which removes your token and the synced data from the phone (your sort names and other local edits are kept), **Clear image cache**, and the dark and light themes.
 
@@ -282,23 +341,34 @@ src/
     library/        Folder tabs, grid, shelf view, "On this day", sync status
     search/
     record/         Record screen, liner-notes sheet, prices, assign images
-    inspector/      three.js scene, procedural textures, gestures
+    inspector/      three.js scene, turntable, gatefold, procedural textures, gestures
+    session/        Listening Sessions (setup sheet, runner, tray)
+    previews/       Preview sources (Discogs videos, YouTube, iTunes) and the player
+    dates/          Background MusicBrainz / Wikidata date lookups
+    browse/         Discogs database search, release view, 7-day cache
+    updates/        In-app updater (GitHub Releases) and its UI
+  config/       Moods (commented, editable) and app constants
+  native/       Bindings for the app's own Android plugins (updater, data migration)
     anniversaries/  Notification scheduling and the anniversaries list
     settings/
 android/        Capacitor Android project (signing reads env vars or keystore.properties)
 ```
 
-Run the unit tests (sort names, anniversary date parsing, incremental sync diff and the rate-limit queue):
+Run the unit tests (sort names, anniversary dates, sync diff, rate-limit queue, groove positions, video matching, moods and session picks, date resolution, gatefold detection, update version comparison, Browse):
 
 ```bash
 npm test
 ```
 
-Check the types:
+Run every check (types, lint, tests, production build):
 
 ```bash
-npm run typecheck
+npm run check
 ```
+
+**Version numbers.** The Android version code is the number of commits on the current branch, and the version name is the major.minor from `package.json` plus that count (for example `1.1.3`). Each push to `main` therefore gets a higher version, and the in-app updater compares these names. To start a new series, change `version` in `package.json` (for example to `1.2.0`).
+
+**App origin.** From 1.1 the app's web content is served from `https://app.crate.vinyl` instead of `https://localhost`, because YouTube's embedded player identifies apps by that address. On first launch after the update, Crate copies its local data (sort names, image tags, manual dates) from the old origin; your synced collection downloads again.
 
 Design notes:
 
@@ -306,7 +376,7 @@ Design notes:
 - **Textures.** Covers are capped at 1024 px and labels at 512 px. All textures are mipmapped and disposed when you leave a record. Lighting is one warm spot light plus an environment built in code, so no HDR files are downloaded.
 - **Images** are cached at two sizes: 400 px thumbnails for grids and up to 1600 px for textures. On the phone they're stored in the app's private storage.
 - **Networking.** On the phone, all Discogs calls use `CapacitorHttp` (native HTTP), so CORS never applies.
-- **Privacy.** No analytics and no third-party services. Fonts (Jost, Source Serif 4) are bundled with the app. Android backups are disabled so the token never leaves the phone.
+- **Privacy.** No analytics and no tracking. The only services contacted are Discogs, GitHub, MusicBrainz, Wikidata, YouTube and iTunes, each only for the feature that needs it. Fonts (Jost, Source Serif 4) are bundled with the app. Android backups are disabled so the tokens never leave the phone.
 
 ---
 
@@ -317,3 +387,6 @@ Design notes:
 - **No notifications.** Check Android Settings → Apps → Crate → Notifications. Reminders are only sent for records with a full release date.
 - **The GitHub build fails at "Restore signing key".** One of the four secrets is missing or misspelled.
 - **Covers look wrong in 3D.** Use the images button on the record screen to tag the photos.
+- **"Update" says it can't install.** Allow Crate under Android Settings → Apps → Special app access → Install unknown apps, then try again.
+- **A YouTube preview shows an error.** Some videos can't be embedded in apps. Tap **Open in YouTube**.
+- **Previews say "No preview available" for everything.** Without a YouTube key, only videos linked on Discogs and iTunes clips are used. Add a key under Settings → Track previews.
