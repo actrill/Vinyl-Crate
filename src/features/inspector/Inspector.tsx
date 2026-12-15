@@ -3,7 +3,9 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useGesture } from '@use-gesture/react';
 import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
 import * as THREE from 'three';
+import { grooveRadius } from '../../lib/groove';
 import { DISC, JACKET, discBodyGeometry, jacketFaceGeometry, sleeveGeometry } from './geometry';
+import { ARM_REST, DECK, armAngleForRadius } from './turntable';
 
 /** Jacket fills this fraction of the shorter side of the view at zoom 1. */
 export const FIT = 0.74;
@@ -24,11 +26,32 @@ export interface InspectorTextures {
 
 export type Stage = 'jacket' | 'disc';
 
+/**
+ * The turntable for track previews. RecordScreen writes to this every time
+ * playback changes; the scene animates toward it without re-rendering React.
+ */
+export interface DeckState {
+  active: boolean;
+  /** Which face of the disc is up (A, C… = 'A'). */
+  face: 'A' | 'B';
+  /** Groove position 0–1 (1 = outer edge) the stylus should be at, or null to rest. */
+  u: number | null;
+  /** Stylus on the record (playing) or lifted (paused). */
+  down: boolean;
+  spinning: boolean;
+  /** Pixels at the top of the view kept clear for the YouTube player card. */
+  topInset: number;
+}
+
+export const IDLE_DECK: DeckState = { active: false, face: 'A', u: null, down: false, spinning: false, topInset: 0 };
+
 export interface InspectorControls {
   flip(): void;
   toggleRecord(): void;
   reset(): void;
   turn(dir: -1 | 1): void;
+  /** Re-render after the deck state changed. */
+  wake(): void;
 }
 
 /** All motion lives in this mutable object so gestures never re-render React. */
@@ -42,6 +65,73 @@ interface Phys {
   dragging: boolean;
   reduced: boolean;
   invalidate: () => void;
+  deckP: number; armAngle: number; armLift: number; platterOmega: number; platterAngle: number;
+}
+
+const DECK_TILT = -1.02;
+const DECK_SCALE = 0.72;
+const _m = new THREE.Matrix4();
+const _pos = new THREE.Vector3();
+const _quat = new THREE.Quaternion();
+const _scl = new THREE.Vector3();
+const _id = new THREE.Quaternion();
+
+function Turntable({ groupRef, platterRef, armYawRef, armPitchRef, seatRef }: {
+  groupRef: React.RefObject<THREE.Group | null>; platterRef: React.RefObject<THREE.Group | null>;
+  armYawRef: React.RefObject<THREE.Group | null>; armPitchRef: React.RefObject<THREE.Group | null>; seatRef: React.RefObject<THREE.Object3D | null>;
+}) {
+  const { plinth, platterOffset: o, platterRadius: R, platterHeight: H, pivot, armLength: L } = DECK;
+  return (
+    <group ref={groupRef} visible={false}>
+      <RoundedBox args={[plinth.w, plinth.h, plinth.d]} radius={0.02} smoothness={3} position={[0, 0, -plinth.d / 2]} castShadow receiveShadow>
+        <meshStandardMaterial color="#5A3E2B" roughness={0.5} metalness={0.05} />
+      </RoundedBox>
+      <group position={[o.x, o.y, 0]}>
+        {/* Platter rim and rubber mat; the spindle turns with it. */}
+        <group ref={platterRef}>
+          <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, H / 2]} castShadow>
+            <cylinderGeometry args={[R, R, H, 96]} />
+            <meshStandardMaterial color="#8d887e" metalness={0.85} roughness={0.32} />
+          </mesh>
+          <mesh position={[0, 0, H + 0.0004]}>
+            <circleGeometry args={[R * 0.97, 96]} />
+            <meshStandardMaterial color="#19191a" roughness={0.95} />
+          </mesh>
+          <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, H + 0.012]}>
+            <cylinderGeometry args={[0.009, 0.009, 0.03, 16]} />
+            <meshStandardMaterial color="#d8d2c4" metalness={0.9} roughness={0.2} />
+          </mesh>
+        </group>
+        {/* Where a record sits: on the mat, facing up. */}
+        <object3D ref={seatRef} position={[0, 0, H + DISC.half + 0.001]} />
+        {/* Tonearm: base, counterweight, arm tube and headshell. */}
+        <mesh rotation={[Math.PI / 2, 0, 0]} position={[pivot.x, pivot.y, 0.03]} castShadow>
+          <cylinderGeometry args={[0.045, 0.05, 0.06, 32]} />
+          <meshStandardMaterial color="#2b2a28" metalness={0.6} roughness={0.4} />
+        </mesh>
+        <group ref={armYawRef} position={[pivot.x, pivot.y, 0.07]}>
+          <group ref={armPitchRef}>
+            <mesh rotation={[0, 0, Math.PI / 2]} position={[-0.06, 0, 0]} castShadow>
+              <cylinderGeometry args={[0.026, 0.026, 0.05, 24]} />
+              <meshStandardMaterial color="#3a3936" metalness={0.7} roughness={0.35} />
+            </mesh>
+            <mesh rotation={[0, 0, -Math.PI / 2]} position={[L / 2 - 0.02, 0, 0]} castShadow>
+              <cylinderGeometry args={[0.006, 0.006, L - 0.04, 12]} />
+              <meshStandardMaterial color="#d6d1c5" metalness={0.9} roughness={0.22} />
+            </mesh>
+            <mesh position={[L - 0.012, 0, -0.016]} rotation={[0, 0, 0.35]} castShadow>
+              <boxGeometry args={[0.07, 0.03, 0.012]} />
+              <meshStandardMaterial color="#26211c" metalness={0.3} roughness={0.5} />
+            </mesh>
+            <mesh position={[L, 0, -0.032]}>
+              <boxGeometry args={[0.012, 0.012, 0.022]} />
+              <meshStandardMaterial color="#B8913E" metalness={0.8} roughness={0.3} />
+            </mesh>
+          </group>
+        </group>
+      </group>
+    </group>
+  );
 }
 
 const nearestTurn = (a: number, base = 0) => base + Math.round((a - base) / TAU) * TAU;
@@ -53,8 +143,9 @@ function cameraDistance(width: number, height: number): number {
   return JACKET.size / (f * 2 * Math.tan(THREE.MathUtils.degToRad(FOV / 2)));
 }
 
-function Scene({ tex, phys, onStage, onReady, shadowOpacity }: {
+function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck }: {
   tex: InspectorTextures; shadowOpacity: number; phys: MutableRefObject<Phys>; onStage: (s: Stage) => void; onReady: () => void;
+  deck?: MutableRefObject<DeckState>;
 }) {
   const { camera, size, invalidate, gl } = useThree();
   const jacket = useRef<THREE.Group>(null);
@@ -64,6 +155,12 @@ function Scene({ tex, phys, onStage, onReady, shadowOpacity }: {
   const discFlip = useRef<THREE.Group>(null);
   const discSpin = useRef<THREE.Group>(null);
   const lastStage = useRef<Stage>('jacket');
+  const deckGroup = useRef<THREE.Group>(null);
+  const platter = useRef<THREE.Group>(null);
+  const armYaw = useRef<THREE.Group>(null);
+  const armPitch = useRef<THREE.Group>(null);
+  const seat = useRef<THREE.Object3D>(null);
+  const wasDeck = useRef(false);
 
   const faceGeo = useMemo(() => jacketFaceGeometry(), []);
   const sleeveGeo = useMemo(() => sleeveGeometry(), []);
@@ -129,6 +226,41 @@ function Scene({ tex, phys, onStage, onReady, shadowOpacity }: {
       moving = true;
     } else p.discFlip = p.discFlipTarget;
 
+    // Turntable: blend in, swing the arm, spin the platter.
+    const d = deck?.current ?? IDLE_DECK;
+    if (d.active && !wasDeck.current) {
+      // Take the record out (if it isn't) and turn the jacket to face front.
+      p.velX = p.velY = 0; p.targetX = 0; p.targetY = nearestTurn(p.rotY); p.sTarget = 2; p.zoomTarget = 1;
+    }
+    wasDeck.current = d.active;
+    if (d.active) p.discFlipTarget = d.face === 'B' ? Math.PI : 0;
+    const deckTarget = d.active ? 1 : 0;
+    if (Math.abs(p.deckP - deckTarget) > 1e-3) {
+      p.deckP = p.reduced ? deckTarget : THREE.MathUtils.damp(p.deckP, deckTarget, 4.2, dt);
+      moving = true;
+    } else p.deckP = deckTarget;
+    const radius = d.u === null ? null : grooveRadius(d.u, DISC.grooveIn, DISC.grooveOut);
+    const wantAngle = radius === null ? ARM_REST : armAngleForRadius(radius) ?? ARM_REST;
+    const wantDown = d.active && d.down && radius !== null;
+    const far = Math.abs(p.armAngle - wantAngle) > (p.armLift < 0.1 ? 0.04 : 0.006);
+    if (p.reduced) { p.armAngle = wantAngle; p.armLift = wantDown ? 0 : 1; }
+    else {
+      // Lift, swing, then lower, the way a cueing lever does.
+      const liftTarget = far || !wantDown ? 1 : 0;
+      if (Math.abs(p.armLift - liftTarget) > 1e-3) { p.armLift = THREE.MathUtils.damp(p.armLift, liftTarget, liftTarget ? 9 : 4.5, dt); moving = true; }
+      else p.armLift = liftTarget;
+      if (p.armLift > 0.85 || !far) {
+        if (Math.abs(p.armAngle - wantAngle) > 1e-4) { p.armAngle = THREE.MathUtils.damp(p.armAngle, wantAngle, far ? 2.6 : 8, dt); moving = true; }
+        else p.armAngle = wantAngle;
+      } else moving = true;
+    }
+    const omegaTarget = d.active && d.spinning && !p.reduced ? DECK.omega : 0;
+    if (Math.abs(p.platterOmega - omegaTarget) > 1e-3) {
+      p.platterOmega = THREE.MathUtils.damp(p.platterOmega, omegaTarget, omegaTarget ? 2.2 : 1.1, dt);
+      moving = true;
+    } else p.platterOmega = omegaTarget;
+    if (p.platterOmega > 0) { p.platterAngle -= p.platterOmega * dt; moving = true; }
+
     // Apply to the scene.
     const out = easeOut(Math.min(p.s, 1));
     const t = clamp(p.s - 1, 0, 1.15);
@@ -136,7 +268,8 @@ function Scene({ tex, phys, onStage, onReady, shadowOpacity }: {
     camera.lookAt(0, 0, 0);
     if (jacket.current) {
       jacket.current.rotation.set(p.rotX, p.rotY, 0);
-      jacket.current.position.set(0, -0.62 * t, -0.55 * t);
+      const away = easeOut(p.deckP);
+      jacket.current.position.set(-1.9 * away, -0.62 * t - 0.2 * away, -0.55 * t - 0.4 * away);
     }
     if (sleeve.current) {
       sleeve.current.position.y = 1.02 * out * (1 - clamp(t, 0, 1));
@@ -152,6 +285,36 @@ function Scene({ tex, phys, onStage, onReady, shadowOpacity }: {
     if (discTilt.current) discTilt.current.rotation.x = -0.32 * clamp(t, 0, 1);
     if (discFlip.current) discFlip.current.rotation.y = p.discFlip;
     if (discSpin.current) discSpin.current.rotation.z = p.spin;
+
+    if (deckGroup.current) {
+      const e = easeOut(p.deckP);
+      const g = deckGroup.current;
+      g.visible = p.deckP > 0.002;
+      // Keep the deck below the YouTube card, sliding up from the bottom as it appears.
+      const camDist = cameraDistance(size.width, size.height) / p.zoom;
+      const worldPerPx = (2 * camDist * Math.tan(THREE.MathUtils.degToRad(FOV / 2))) / size.height;
+      g.position.set(0, -(d.topInset / 2) * worldPerPx - 0.05 - (1 - e) * 2.4, 0.1);
+      g.rotation.set(DECK_TILT, 0, 0);
+      g.scale.setScalar(DECK_SCALE);
+      if (platter.current) platter.current.rotation.z = p.platterAngle;
+      if (armYaw.current) armYaw.current.rotation.z = p.armAngle;
+      if (armPitch.current) armPitch.current.rotation.y = -p.armLift * 0.16;
+      if (e > 0.001 && discPos.current && jacket.current && seat.current) {
+        // Move the disc from its place in front of the jacket onto the platter.
+        g.updateMatrixWorld(true);
+        jacket.current.updateMatrixWorld(true);
+        _m.copy(jacket.current.matrixWorld).invert().multiply(seat.current.matrixWorld);
+        _m.decompose(_pos, _quat, _scl);
+        discPos.current.position.lerp(_pos, e);
+        discPos.current.quaternion.slerpQuaternions(_id, _quat, e);
+        discPos.current.scale.setScalar(THREE.MathUtils.lerp(1, _scl.x, e));
+        if (discTilt.current) discTilt.current.rotation.x *= 1 - e;
+        if (discSpin.current && d.active) discSpin.current.rotation.z = p.spin + p.platterAngle * (d.face === 'B' ? -1 : 1);
+      } else if (discPos.current) {
+        discPos.current.quaternion.identity();
+        discPos.current.scale.setScalar(1);
+      }
+    }
 
     const stage: Stage = p.sTarget > 1 ? 'disc' : 'jacket';
     if (stage !== lastStage.current) { lastStage.current = stage; onStage(stage); }
@@ -229,12 +392,15 @@ function Scene({ tex, phys, onStage, onReady, shadowOpacity }: {
           </group>
         </group>
       </group>
+
+      <Turntable groupRef={deckGroup} platterRef={platter} armYawRef={armYaw} armPitchRef={armPitch} seatRef={seat} />
     </>
   );
 }
 
-export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEmpty, light = false }: {
+export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEmpty, light = false, deck }: {
   tex: InspectorTextures;
+  deck?: MutableRefObject<DeckState>;
   light?: boolean;
   reduced: boolean;
   controlsRef: MutableRefObject<InspectorControls | null>;
@@ -246,6 +412,7 @@ export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEm
   const phys = useRef<Phys>({
     rotX: 0, rotY: 0, velX: 0, velY: 0, targetX: null, targetY: null, zoom: 1, zoomTarget: 1,
     s: 0, sVel: 0, sTarget: 0, spin: 0, spinVel: 0, discFlip: 0, discFlipTarget: 0, dragging: false, reduced, invalidate: () => undefined,
+    deckP: 0, armAngle: ARM_REST, armLift: 1, platterOmega: 0, platterAngle: 0,
   });
   phys.current.reduced = reduced;
   const gesture = useRef<{ mode: 'pending' | 'rotate' | 'slide' | 'spin' | null; s0: number; lastAngle: number; lastT: number; omega: number; lastTap: number }>({
@@ -270,6 +437,7 @@ export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEm
         p.velX = p.velY = 0; p.targetX = 0; p.targetY = nearestTurn(p.rotY); p.zoomTarget = 1; p.spinVel = 0; p.discFlipTarget = 0;
         kick();
       },
+      wake() { kick(); },
       turn(dir) {
         p.velX = p.velY = 0; p.targetX = 0; p.targetY = (p.targetY ?? p.rotY) + (dir * Math.PI) / 4;
         kick();
@@ -287,6 +455,7 @@ export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEm
         if (!el) return;
         const rect = el.getBoundingClientRect();
         const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+        if (deck?.current.active) return; // the turntable isn't draggable
         if (tap) {
           if (timeStamp - g.lastTap < 320) { controlsRef.current?.reset(); g.lastTap = 0; }
           else { g.lastTap = timeStamp; onTapEmpty?.(); }
@@ -364,7 +533,7 @@ export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEm
         gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', toneMapping: THREE.NeutralToneMapping }}
         aria-hidden
       >
-        <Scene tex={tex} phys={phys} onStage={onStage} onReady={onReady} shadowOpacity={light ? 0.12 : 0.22} />
+        <Scene tex={tex} phys={phys} onStage={onStage} onReady={onReady} shadowOpacity={light ? 0.12 : 0.22} deck={deck} />
       </Canvas>
     </div>
   );

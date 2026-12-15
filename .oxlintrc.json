@@ -11,6 +11,7 @@
     "react/immutability": "off",
     "react/set-state-in-effect": "off",
     "react/exhaustive-effect-dependencies": "off",
+    "react/preserve-manual-memoization": "off",
     "import/no-unassigned-import": "off",
     "import/no-named-as-default": "off",
     "no-underscore-dangle": "off",

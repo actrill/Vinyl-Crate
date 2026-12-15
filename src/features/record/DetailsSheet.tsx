@@ -10,8 +10,15 @@ type Snap = 'peek' | 'half' | 'full';
 export const PEEK = 148;
 
 /** Pull-up sheet styled like an LP's back-cover liner notes. */
-export function DetailsSheet({ r, lib }: { r: RecordView; lib: Library }) {
+export function DetailsSheet({ r, lib, onSnap }: { r: RecordView; lib: Library; onSnap?: (open: boolean) => void }) {
   const [snap, setSnap] = useState<Snap>('peek');
+  // Starting a preview drops the sheet so the video card and turntable are visible.
+  useEffect(() => {
+    const on = () => setSnap('peek');
+    window.addEventListener('crate:preview-start', on);
+    return () => window.removeEventListener('crate:preview-start', on);
+  }, []);
+  useEffect(() => { onSnap?.(snap !== 'peek'); }, [snap, onSnap]);
   const [vh, setVh] = useState(() => window.innerHeight);
   const y = useMotionValue(window.innerHeight - 56 - PEEK); // start closed, so the sheet never flashes open
   const controls = useDragControls();

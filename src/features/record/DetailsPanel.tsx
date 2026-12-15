@@ -8,6 +8,7 @@ import { formatPartialDate, isMilestone, parseDiscogsDate, toIsoDate } from '../
 import { formatAddedDate, formatArtists } from '../../lib/format';
 import { stripDisambiguation } from '../../lib/sortName';
 import { useApp } from '../../state/store';
+import { TrackPlayButton } from '../previews/PreviewUI';
 import { PricesTable } from './PricesTable';
 
 const SOURCE_TEXT: Record<string, string> = {
@@ -32,9 +33,12 @@ export function cleanDiscogsMarkup(s: string): string {
 }
 
 function groupTracks(list: DiscogsTrack[]) {
-  const groups: Array<{ side: string; heading?: string; tracks: DiscogsTrack[] }> = [];
-  for (const t of list.flatMap((t) => (t.type_ === 'index' && t.sub_tracks?.length ? t.sub_tracks : [t]))) {
-    if (t.type_ === 'heading') { groups.push({ side: '', heading: t.title, tracks: [] }); continue; }
+  const groups: Array<{ side: string; heading?: string; tracks: Array<DiscogsTrack & { playIndex: number }> }> = [];
+  let n = 0;
+  for (const raw of list.flatMap((t) => (t.type_ === 'index' && t.sub_tracks?.length ? t.sub_tracks : [t]))) {
+    if (raw.type_ === 'heading') { groups.push({ side: '', heading: raw.title, tracks: [] }); continue; }
+    // Same numbering as playableTracks() (headings and untitled rows skipped).
+    const t = { ...raw, playIndex: raw.title ? n++ : -1 };
     const side = t.position.match(/^([A-Za-z]+)/)?.[1]?.toUpperCase() ?? '';
     const last = groups[groups.length - 1];
     if (last && (last.side === side || (last.heading && !last.side && !last.tracks.length))) { last.side ||= side; last.tracks.push(t); }
@@ -134,6 +138,7 @@ export function DetailsPanel({ r }: { r: RecordView; lib: Library }) {
               <ol className="tracks">
                 {g.tracks.map((t, j) => (
                   <li key={j}>
+                    {t.playIndex >= 0 ? <TrackPlayButton r={r} index={t.playIndex} title={t.title} /> : <span className="track-play-gap" />}
                     <span className="pos">{t.position}</span>
                     <span className="t-title">{t.title}{t.extraartists?.length ? <span className="liner-note block">{formatArtists(t.extraartists.filter((a) => a.role)).slice(0, 120)}</span> : null}</span>
                     <span className="dur">{t.duration}</span>

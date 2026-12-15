@@ -7,7 +7,11 @@ import { cachedImage } from '../../lib/imageCache';
 import { useBackHandler, useReducedMotion } from '../../state/hooks';
 import { useApp } from '../../state/store';
 import { useImageSrc } from '../../ui/Cover';
-import { FIT, Inspector, type InspectorControls, type Stage } from '../inspector/Inspector';
+import { FIT, IDLE_DECK, Inspector, type DeckState, type InspectorControls, type Stage } from '../inspector/Inspector';
+import { isMockUser } from '../../api/mock/transport';
+import { playableTracks, spanForTrack } from '../../lib/groove';
+import { isYouTube, NowPlayingBar, PreviewCard } from '../previews/PreviewUI';
+import { pausePreview, stopPreview, usePlayer } from '../previews/player';
 import { AssignImagesSheet } from './AssignImagesSheet';
 import { DetailsSheet } from './DetailsSheet';
 import { useRecordTextures } from './useRecordTextures';
@@ -29,6 +33,38 @@ export default function RecordScreen({ instanceId, lib }: { instanceId: number; 
   const area = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
   const thumb = useImageSrc(r?.coverUrl, 'thumb');
+  const username = useApp((s) => s.settings.username);
+  const playing = usePlayer((s) => s.now);
+  const now = playing && r && playing.releaseId === r.releaseId ? playing : null;
+  const [deckOn, setDeckOn] = useState(false);
+  const deck = useRef<DeckState>({ ...IDLE_DECK });
+  const cardRef = useRef<HTMLDivElement>(null);
+  const showCard = isYouTube(now);
+
+  // Only one preview, and only while this record is open.
+  useEffect(() => () => stopPreview(), []);
+  useEffect(() => { if (now) setDeckOn(true); }, [now?.track.index]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Drive the turntable from playback.
+  const tracks = playableTracks(r?.release?.tracklist);
+  const disc = now?.track.disc ?? 1;
+  useEffect(() => {
+    const d = deck.current;
+    d.active = deckOn;
+    if (now) {
+      d.face = now.track.face;
+      const span = spanForTrack(tracks, now.track.index);
+      const live = now.state === 'playing' || now.state === 'paused' || now.state === 'loading';
+      if (span && live) {
+        const f = reduced ? 0 : Math.min(1, Math.max(0, now.elapsed / span.length));
+        d.u = span.start - f * (span.start - span.end);
+      } else d.u = null;
+      d.down = now.state === 'playing';
+      d.spinning = now.state === 'playing' || now.state === 'loading';
+    } else { d.u = null; d.down = false; d.spinning = false; }
+    d.topInset = showCard ? (cardRef.current?.offsetHeight ?? 0) + 12 : 0;
+    controls.current?.wake();
+  });
 
   // Each record gets its own accent from its cover art, checked for contrast.
   useEffect(() => {
@@ -50,9 +86,13 @@ export default function RecordScreen({ instanceId, lib }: { instanceId: number; 
     return () => ro.disconnect();
   }, []);
 
-  const tex = useRecordTextures(r, raw);
+  const tex = useRecordTextures(r, raw, disc);
   useEffect(() => { if (!tex) setReady(false); }, [tex]);
   const onReady = useCallback(() => setReady(true), []);
+  // The sheet would cover the video: pause YouTube rather than play it hidden.
+  const onSnap = useCallback((open: boolean) => {
+    if (open && usePlayer.getState().now?.result?.kind === 'youtube') pausePreview();
+  }, []);
 
   useBackHandler(useCallback(() => { if (assignOpen) { setAssignOpen(false); return true; } return false; }, [assignOpen]));
 
@@ -86,7 +126,8 @@ export default function RecordScreen({ instanceId, lib }: { instanceId: number; 
       </header>
 
       <div className="stage-area" ref={area}>
-        {tex && <Inspector tex={tex} light={theme === 'light'} reduced={reduced} controlsRef={controls} onStage={(st) => { setStage(st); if (st === 'jacket') setDiscSide('A'); }} onReady={onReady} />}
+        {tex && <Inspector tex={tex} light={theme === 'light'} reduced={reduced} controlsRef={controls} deck={deck} onStage={(st) => { setStage(st); if (st === 'jacket') setDiscSide('A'); }} onReady={onReady} />}
+        {now && showCard && <div ref={cardRef} className="preview-card-wrap"><PreviewCard now={now} demo={isMockUser(username ?? "")} /></div>}
         {box && (
           <motion.div
             layoutId={`cover-${r.instanceId}`}
@@ -103,6 +144,12 @@ export default function RecordScreen({ instanceId, lib }: { instanceId: number; 
         <p className="sr-only" aria-live="polite">{stage === 'disc' ? 'Record out of its sleeve. Drag in a circle to spin it.' : 'Record jacket. Drag to turn it over.'}</p>
       </div>
 
+      {deckOn ? (
+        <div className="inspector-controls deck-controls" role="toolbar" aria-label="Turntable">
+          {now ? <NowPlayingBar now={now} artist={r.artist} /> : <p className="deck-hint">Choose a track in the tracklist to drop the needle.</p>}
+          <button className="btn" onClick={() => { stopPreview(); setDeckOn(false); }}><Undo2 size={18} aria-hidden /> Off the turntable</button>
+        </div>
+      ) : (
       <div className="inspector-controls" role="toolbar" aria-label="Inspect the record">
         {reduced && stage === 'jacket' && (
           <div className="turn-row">
@@ -117,8 +164,9 @@ export default function RecordScreen({ instanceId, lib }: { instanceId: number; 
           {stage === 'disc' ? <><Undo2 size={18} aria-hidden /> Put back</> : <><Disc3 size={18} aria-hidden /> Take out record</>}
         </button>
       </div>
+      )}
 
-      <DetailsSheet r={r} lib={lib} />
+      <DetailsSheet r={r} lib={lib} onSnap={onSnap} />
       {assignOpen && <AssignImagesSheet r={r} onClose={() => setAssignOpen(false)} />}
     </motion.div>
   );

@@ -141,6 +141,15 @@ export interface DiscogsIdentifier {
   description?: string;
 }
 
+/** Community-submitted video links (almost always YouTube). Duration is in seconds. */
+export interface DiscogsVideo {
+  uri: string;
+  title: string;
+  description?: string;
+  duration?: number;
+  embed?: boolean;
+}
+
 export interface DiscogsRelease {
   id: number;
   title: string;
@@ -172,6 +181,7 @@ export interface DiscogsRelease {
   resource_url: string;
   lowest_price?: number | null;
   num_for_sale?: number;
+  videos?: DiscogsVideo[];
 }
 
 export interface DiscogsMaster {

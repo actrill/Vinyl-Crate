@@ -6,7 +6,7 @@ import type { Library } from '../../db/records';
 import { clearImageCache, imageCacheSize } from '../../lib/imageCache';
 import { relativeTime } from '../../lib/format';
 import { syncNow } from '../../state/hooks';
-import { clearCredentials, saveReminders, saveSecret, saveTheme, type Reminders } from '../../state/settings';
+import { clearCredentials, saveReminders, saveSecret, saveSnippet, saveTheme, type Reminders, type SnippetLength } from '../../state/settings';
 import { RELEASES_URL } from '../../config/app';
 import { checkForUpdate, downloadAndInstall, useUpdates } from '../updates/updater';
 import { InstallPermissionSheet, UpdateProgress } from '../updates/UpdateUI';
@@ -142,6 +142,8 @@ export function SettingsScreen({ lib }: { lib: Library }) {
         </div>
       </div>
 
+      <Previews />
+
       <h2 className="section-title">Storage</h2>
       <div className="card stack">
         <p className="small muted">{cache ? `${cache.count} cached images, ${(cache.bytes / 1048576).toFixed(1)} MB` : '…'}</p>
@@ -152,6 +154,31 @@ export function SettingsScreen({ lib }: { lib: Library }) {
 
       <p className="small muted about">Crate reads your collection from Discogs and never changes it. Data provided by Discogs.</p>
     </div>
+  );
+}
+
+function Previews() {
+  const settings = useApp((s) => s.settings);
+  const opts: Array<[SnippetLength, string]> = [[30, '30 s'], [60, '60 s'], ['full', 'Full']];
+  return (
+    <>
+      <h2 className="section-title">Track previews</h2>
+      <div className="card stack">
+        <div className="setting-row">
+          <span className="grow">Preview length<span className="small muted block">“Full” plays the whole track, YouTube only. iTunes clips are always 30 seconds.</span></span>
+          <div className="segmented" role="radiogroup" aria-label="Preview length">
+            {opts.map(([v, label]) => (
+              <button key={String(v)} role="radio" aria-checked={settings.snippet === v} onClick={() => { useApp.getState().patchSettings({ snippet: v }); void saveSnippet(v); }}>{label}</button>
+            ))}
+          </div>
+        </div>
+        <SecretField
+          id="youtube-key" label="YouTube API key (optional)" value={settings.youtubeKey} placeholder="AIza…"
+          hint={<>Lets Crate search YouTube for tracks that Discogs has no video for (up to 90 searches a day; results are remembered for 30 days). Stored on this phone only. Steps are in the README.</>}
+          onSave={async (v) => { await saveSecret('youtubeKey', v); useApp.getState().patchSettings({ youtubeKey: v }); }}
+        />
+      </div>
+    </>
   );
 }
 

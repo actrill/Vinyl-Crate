@@ -80,6 +80,8 @@ export interface PreviewRow {
   key: string;
   result: PreviewResult;
   fetchedAt: number;
+  /** Whether a YouTube key was set when this was looked up. */
+  hadKey?: boolean;
 }
 export type PreviewResult =
   | { kind: 'youtube'; videoId: string; title: string; via: 'discogs' | 'search'; album?: boolean; startSeconds?: number | null }

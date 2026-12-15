@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import type { RecordView } from '../../db/records';
 import { imageForRole } from '../../db/records';
 import { cacheImage, cachedImage } from '../../lib/imageCache';
 import type { InspectorTextures } from '../inspector/Inspector';
 import { DISC } from '../inspector/geometry';
+import { playableTracks, trackBands } from '../../lib/groove';
 import {
-  cardboardBump, coverTexture, durationSeconds, grooveTextures, labelTexture, loadBitmap, plainBackTexture, trackBands,
+  cardboardBump, coverTexture, grooveTextures, labelTexture, loadBitmap, plainBackTexture,
 } from '../inspector/textures';
 
 async function localSrc(url: string | undefined): Promise<string | null> {
@@ -20,22 +21,14 @@ function shade(hex: string, f: number): string {
   return `#${c.getHexString()}`;
 }
 
-/** Durations per side, from tracklist positions like "A1", "B2" (or numeric halves). */
-export function sideDurations(r: RecordView): { A: number[]; B: number[] } {
-  const tracks = (r.release?.tracklist ?? []).flatMap((t) => (t.sub_tracks?.length ? t.sub_tracks : [t])).filter((t) => t.type_ !== 'heading');
-  const lettered = tracks.filter((t) => /^[A-Za-z]/.test(t.position));
-  if (lettered.length) {
-    const letters = [...new Set(lettered.map((t) => t.position[0]!.toUpperCase()))];
-    const pick = (l?: string) => lettered.filter((t) => t.position[0]!.toUpperCase() === l).map((t) => durationSeconds(t.duration) || 240);
-    return { A: pick(letters[0]), B: pick(letters[1]) };
-  }
-  const d = tracks.map((t) => durationSeconds(t.duration) || 240);
-  const half = Math.ceil(d.length / 2);
-  return { A: d.slice(0, half), B: d.slice(half) };
+/** Track durations on each face of one disc (A, C, E… face up; B, D, F… face down). Unknown = null. */
+export function faceDurations(r: Pick<RecordView, 'release'>, disc = 1): { A: Array<number | null>; B: Array<number | null> } {
+  const tracks = playableTracks(r.release?.tracklist).filter((t) => t.disc === disc);
+  return { A: tracks.filter((t) => t.face === 'A').map((t) => t.seconds), B: tracks.filter((t) => t.face === 'B').map((t) => t.seconds) };
 }
 
 /** Builds (and disposes) every texture the inspector needs for one record. */
-export function useRecordTextures(r: RecordView | undefined, baseColor: string | null): InspectorTextures | null {
+export function useRecordTextures(r: RecordView | undefined, baseColor: string | null, disc = 1): InspectorTextures | null {
   const [tex, setTex] = useState<InspectorTextures | null>(null);
   const roleKey = JSON.stringify(r?.local?.imageRoles ?? {});
   const releaseKey = r?.release ? r.releaseId : 0;
@@ -57,7 +50,7 @@ export function useRecordTextures(r: RecordView | undefined, baseColor: string |
         [urls.front, urls.back, urls.labelA, urls.labelB].map(async (u) => loadBitmap(await localSrc(u))),
       );
       if (!alive) { for (const b of [front, back, labelA, labelB]) b?.close(); return; }
-      const sides = sideDurations(r);
+      const sides = faceDurations(r, 1);
       const innerFrac = DISC.grooveIn / DISC.grooveOut;
       const info = { label: r.label || 'Crate', catno: r.catno, title: r.title, artist: r.artist, color: shade(color, 0.9) };
       made = {
@@ -85,5 +78,17 @@ export function useRecordTextures(r: RecordView | undefined, baseColor: string |
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [r?.instanceId, releaseKey, roleKey, baseColor]);
 
-  return tex;
+  // Grooves for another disc of a multi-disc set, built when a track on it plays.
+  const [grooves, setGrooves] = useState<{ disc: number; A: InspectorTextures['groovesA']; B: InspectorTextures['groovesB'] } | null>(null);
+  useEffect(() => {
+    if (!r || disc === 1) { setGrooves(null); return; }
+    const sides = faceDurations(r, disc);
+    const innerFrac = DISC.grooveIn / DISC.grooveOut;
+    const made = { disc, A: grooveTextures(trackBands(sides.A), innerFrac, r.releaseId + disc * 13), B: grooveTextures(trackBands(sides.B), innerFrac, r.releaseId + disc * 17) };
+    setGrooves(made);
+    return () => { for (const t of [made.A.normal, made.A.aniso, made.B.normal, made.B.aniso]) t.dispose(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [r?.instanceId, releaseKey, disc]);
+
+  return useMemo(() => (tex && grooves && grooves.disc === disc ? { ...tex, groovesA: grooves.A, groovesB: grooves.B } : tex), [tex, grooves, disc]);
 }

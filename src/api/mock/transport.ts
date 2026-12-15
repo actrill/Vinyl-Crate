@@ -1,6 +1,6 @@
 import type { HttpResponse, Transport } from '../transport';
 import type {
-  DiscogsArtistRef, DiscogsCollectionItem, DiscogsImage, DiscogsRelease, DiscogsTrack,
+  DiscogsArtistRef, DiscogsCollectionItem, DiscogsImage, DiscogsRelease, DiscogsTrack, DiscogsVideo,
 } from '../types';
 import { MOCK_FIELDS, MOCK_FOLDERS, MOCK_RECORDS, type MockRecord } from './data';
 import { drawMockImage } from './images';
@@ -66,6 +66,20 @@ function item(r: MockRecord, i: number): DiscogsCollectionItem {
   return { id: r.id, instance_id: 1_000_000 + i, folder_id: r.folder, rating: r.rating, date_added: r.dateAdded, basic_information: basic(r), notes };
 }
 
+/** Demo video links: some releases have per-track videos, some a full-album video, some none. */
+export function mockVideos(r: MockRecord): DiscogsVideo[] {
+  const t = tracks(r).map((x) => [x.position, x.title, x.duration] as const);
+  const artist = r.artists.map(([n]) => n).join(' & ');
+  const vid = (n: number) => `https://www.youtube.com/watch?v=${`mk${r.id}${n}`.padEnd(11, 'x').slice(0, 11)}`;
+  if (!t.length) return [];
+  if (r.id % 3 === 0) return t.slice(0, 3).map(([, title, dur], i) => ({ uri: vid(i), title: `${artist} - ${title} (Remastered)`, description: title, duration: (Number(dur.split(':')[0]) * 60 + Number(dur.split(':')[1])) || 300, embed: true }));
+  if (r.id % 3 === 1) {
+    const total = t.reduce((s, [, , d]) => s + Number(d.split(':')[0]) * 60 + Number(d.split(':')[1]), 0);
+    return [{ uri: vid(9), title: `${artist} – ${r.title} (Full Album)`, description: `${r.title} full album`, duration: total, embed: true }];
+  }
+  return [];
+}
+
 function release(r: MockRecord): DiscogsRelease {
   const forSale = (r.id % 17) + 2;
   return {
@@ -98,6 +112,7 @@ function release(r: MockRecord): DiscogsRelease {
     resource_url: `https://api.discogs.com/releases/${r.id}`,
     lowest_price: Math.round(r.value * 0.7 * 100) / 100,
     num_for_sale: forSale,
+    videos: mockVideos(r),
   };
 }
 
