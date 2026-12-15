@@ -14,3 +14,7 @@
 .sort-row .row { gap: 8px; }
 .sort-row .input { min-height: 44px; }
 .custom-dot { color: var(--accent); }
+.mood-card { margin-bottom: 12px; }
+.mood-name { font-size: 1.05rem; margin: 0; }
+.mood-card ul { list-style: none; margin: 0; padding: 0; }
+.chip.removable { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; }

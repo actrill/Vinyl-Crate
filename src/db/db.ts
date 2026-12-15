@@ -44,7 +44,7 @@ export interface PriceRow {
   fetchedAt: number;
 }
 
-export type ImageRole = 'front' | 'back' | 'labelA' | 'labelB' | 'other';
+export type ImageRole = 'front' | 'back' | 'labelA' | 'labelB' | 'gatefoldLeft' | 'gatefoldRight' | 'gatefoldSpread' | 'other';
 
 /** Everything the user sets on-device. Survives syncs; never sent to Discogs. */
 export interface LocalRow {
@@ -55,7 +55,39 @@ export interface LocalRow {
   imageRoles?: Record<number, ImageRole>;
 }
 
-export interface ImageRow { key: string; blob?: Blob; path?: string; bytes: number; createdAt: number }
+/** `transient` images (Browse results) are evicted after 7 days; collection images are kept. */
+export interface ImageRow { key: string; blob?: Blob; path?: string; bytes: number; createdAt: number; transient?: boolean }
+
+export interface SessionRecord { instanceId: number; releaseId: number; title: string; artist: string; played: boolean }
+export interface SessionRow { id?: number; createdAt: number; scope: number; scopeName: string; mood: string | null; records: SessionRecord[] }
+
+/** Result of looking up a full original release date outside Discogs. */
+export interface DateLookupRow {
+  releaseId: number;
+  /** The Discogs original year the lookup was checked against. */
+  discogsYear: number;
+  status: 'resolved' | 'unresolved';
+  date?: string;
+  source?: 'musicbrainz' | 'wikidata';
+  needsReview: boolean;
+  /** You confirmed a flagged date. */
+  confirmed?: boolean;
+  checkedAt: number;
+}
+
+/** Preview source found for a track, cached so each track is looked up once (≤30 days for YouTube data). */
+export interface PreviewRow {
+  key: string;
+  result: PreviewResult;
+  fetchedAt: number;
+}
+export type PreviewResult =
+  | { kind: 'youtube'; videoId: string; title: string; via: 'discogs' | 'search'; album?: boolean; startSeconds?: number | null }
+  | { kind: 'itunes'; url: string; title: string; collection: string }
+  | { kind: 'none' };
+
+/** Cached Discogs Browse data (search pages, releases you don't own); evicted after 7 days. */
+export interface BrowseRow { key: string; data: unknown; fetchedAt: number }
 
 export interface MetaRow { key: string; value: unknown }
 
@@ -65,6 +97,10 @@ export interface Meta {
   fields: DiscogsCustomField[];
   currency: string;
   collectionValue: DiscogsCollectionValue & { fetchedAt: number };
+  /** Mood style lists edited in Settings. */
+  moodOverrides: Record<string, string[]>;
+  /** YouTube searches made today: { day: 'YYYY-MM-DD' (Pacific), count }. */
+  youtubeQuota: { day: string; count: number };
 }
 
 export class CrateDB extends Dexie {
@@ -76,6 +112,10 @@ export class CrateDB extends Dexie {
   local!: EntityTable<LocalRow, 'releaseId'>;
   images!: EntityTable<ImageRow, 'key'>;
   meta!: EntityTable<MetaRow, 'key'>;
+  sessions!: EntityTable<SessionRow, 'id'>;
+  dateLookups!: EntityTable<DateLookupRow, 'releaseId'>;
+  previews!: EntityTable<PreviewRow, 'key'>;
+  browse!: EntityTable<BrowseRow, 'key'>;
 
   constructor() {
     super('crate');
@@ -88,6 +128,13 @@ export class CrateDB extends Dexie {
       local: 'releaseId',
       images: 'key',
       meta: 'key',
+    });
+    this.version(2).stores({
+      sessions: '++id, createdAt',
+      dateLookups: 'releaseId, status',
+      previews: 'key, fetchedAt',
+      browse: 'key, fetchedAt',
+      images: 'key, createdAt',
     });
   }
 }

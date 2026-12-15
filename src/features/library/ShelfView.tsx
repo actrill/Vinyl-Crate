@@ -33,9 +33,23 @@ function HandOff({ r, size, rowHeight }: { r: RecordView; size: number; rowHeigh
   );
 }
 
+/** The picked record leaving the row: a copy at the centre that framer flies into the tray. */
+function PickFlight({ r, size, rowHeight }: { r: RecordView; size: number; rowHeight: number }) {
+  const src = useImageSrc(r.coverUrl, 'thumb');
+  return (
+    <motion.div layoutId={`pick-${r.instanceId}`} className="cover pick-flight" aria-hidden
+      initial={{ opacity: 0, y: 0 }} animate={{ opacity: 1, y: 24 }} transition={{ duration: 0.35 }}
+      style={{ width: size, height: size, top: (rowHeight - size) / 2, left: `calc(50% - ${size / 2}px)` }}>
+      {src && <img src={src} alt="" />}
+    </motion.div>
+  );
+}
+
 export const ShelfView = forwardRef<ShelfRowHandle, {
   records: RecordView[]; filterId: number; covered: boolean; wrap?: boolean; caption?: boolean;
-}>(function ShelfView({ records, filterId, covered, wrap = false, caption = true }, ref) {
+  /** A record being lifted into the session tray (a DOM copy flies there from the centre). */
+  flyingId?: number | null;
+}>(function ShelfView({ records, filterId, covered, wrap = false, caption = true, flyingId = null }, ref) {
   const navigate = useApp((s) => s.navigate);
   const light = useApp((s) => s.settings.theme === 'light');
   const reduced = useReducedMotion();
@@ -67,7 +81,10 @@ export const ShelfView = forwardRef<ShelfRowHandle, {
             navigate({ name: 'record', instanceId: r.instanceId, from: 'shelf' });
           }}
         />
-        {centred && !covered && opening === null && <HandOff r={centred} size={centerSleevePx(height)} rowHeight={height} />}
+        {centred && !covered && opening === null && !flyingId && <HandOff r={centred} size={centerSleevePx(height)} rowHeight={height} />}
+        {flyingId !== null && records.find((r) => r.instanceId === flyingId) && (
+          <PickFlight r={records.find((r) => r.instanceId === flyingId)!} size={centerSleevePx(height)} rowHeight={height} />
+        )}
         <div className="shelf-floor" aria-hidden />
       </div>
       {caption && centred && (

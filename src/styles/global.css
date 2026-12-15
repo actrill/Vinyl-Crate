@@ -168,7 +168,7 @@ img { display: block; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,0.5); display: flex; align-items: flex-end; justify-content: center; }
 .sheet { background: var(--bg-raised); width: 100%; max-width: 760px; max-height: 88vh; overflow-y: auto; border-radius: 18px 18px 0 0; padding: 12px 16px calc(var(--safe-bottom) + 20px); display: flex; flex-direction: column; gap: 12px; }
 .sheet h2 { margin: 0; }
-.chip { min-height: 44px; min-width: 64px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-sunken); color: var(--text); font: inherit; cursor: pointer; }
+.chip { white-space: nowrap; flex-shrink: 0; min-height: 44px; min-width: 64px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg-sunken); color: var(--text); font: inherit; cursor: pointer; }
 .chip[aria-checked='true'], .chip[aria-pressed='true'] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 .chip-row { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 .chip-row::-webkit-scrollbar { display: none; }

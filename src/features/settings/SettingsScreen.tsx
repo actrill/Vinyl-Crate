@@ -123,6 +123,9 @@ export function SettingsScreen({ lib }: { lib: Library }) {
         <button className="list-button setting-row" onClick={() => navigate({ name: 'sortNames' })}>
           <span className="grow"><p>Sort names</p><p className="small muted">Fix how records file on the shelf</p></span><ChevronRight size={20} aria-hidden />
         </button>
+        <button className="list-button setting-row" onClick={() => navigate({ name: 'moods' })}>
+          <span className="grow"><p>Moods</p><p className="small muted">Which styles count toward each Listening Session mood</p></span><ChevronRight size={20} aria-hidden />
+        </button>
       </div>
 
       <h2 className="section-title">Appearance</h2>

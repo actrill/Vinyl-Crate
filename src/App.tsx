@@ -9,6 +9,7 @@ import { LibraryScreen } from './features/library/LibraryScreen';
 import { SearchScreen } from './features/search/SearchScreen';
 import { SettingsScreen } from './features/settings/SettingsScreen';
 import { SortNameEditor } from './features/settings/SortNameEditor';
+import { MoodEditor } from './features/settings/MoodEditor';
 import { SetupScreen } from './features/setup/SetupScreen';
 import { handleBack, onSyncFinished, syncIfStale, useReducedMotion } from './state/hooks';
 import { importLegacyLocalData } from './state/legacy';
@@ -128,6 +129,7 @@ function renderBase(route: ReturnType<typeof currentRoute>, lib: ReturnType<type
     case 'settings': return <SettingsScreen lib={lib} />;
     case 'anniversaries': return <AnniversariesScreen lib={lib} />;
     case 'sortNames': return <SortNameEditor lib={lib} />;
+    case 'moods': return <MoodEditor lib={lib} />;
     default: return <LibraryScreen lib={lib} covered={covered} />;
   }
 }

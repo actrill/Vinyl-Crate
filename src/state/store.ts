@@ -12,7 +12,8 @@ export type Route =
   | { name: 'settings' }
   | { name: 'record'; instanceId: number; from?: 'grid' | 'shelf' | 'search' | 'other' }
   | { name: 'anniversaries' }
-  | { name: 'sortNames' };
+  | { name: 'sortNames' }
+  | { name: 'moods' };
 
 export type Tab = 'library' | 'search' | 'settings';
 
