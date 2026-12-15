@@ -42,16 +42,31 @@ export interface OriginalDateInput {
   releaseYear?: number | null;
   masterYear?: number | null;
   masterMainReleased?: string | null;
+  /** A full date found on MusicBrainz or Wikidata, checked against `discogsYear`. */
+  external?: { date: string; source: 'musicbrainz' | 'wikidata'; discogsYear: number; needsReview: boolean } | null;
 }
 
-export type DateSource = 'manual' | 'master-main' | 'master' | 'release' | 'release-year';
+export type DateSource = 'manual' | 'master-main' | 'master' | 'release' | 'release-year' | 'musicbrainz' | 'wikidata';
+
+export interface OriginalDate { date: PartialDate; source: DateSource; needsReview?: boolean }
 
 /**
  * Pick the record's original release date: a manual date wins, then the
  * master's main release date (when it matches the master's year), then the
  * master year, then this release's own date.
  */
-export function resolveOriginalDate(i: OriginalDateInput): { date: PartialDate; source: DateSource } | null {
+export function resolveOriginalDate(i: OriginalDateInput): OriginalDate | null {
+  const found = discogsOriginalDate(i);
+  // Discogs has only a year (or month): use a full date from MusicBrainz or
+  // Wikidata if it was checked against that same Discogs year.
+  if (found && found.source !== 'manual' && !found.date.day && i.external && i.external.discogsYear === found.date.year) {
+    const ext = parseDiscogsDate(i.external.date);
+    if (ext && isFullDate(ext)) return { date: ext, source: i.external.source, needsReview: i.external.needsReview };
+  }
+  return found;
+}
+
+function discogsOriginalDate(i: OriginalDateInput): OriginalDate | null {
   const manual = parseDiscogsDate(i.manualDate);
   if (manual) return { date: manual, source: 'manual' };
   const own = parseDiscogsDate(i.releaseReleased) ?? (i.releaseYear ? { year: i.releaseYear } : null);

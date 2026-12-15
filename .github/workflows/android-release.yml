@@ -26,10 +26,18 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      VERSION: 1.0.${{ github.run_number }}
     steps:
+      # Full history: the version code is the number of commits on main.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Work out the version
+        run: |
+          COUNT=$(git rev-list --count HEAD)
+          BASE=$(node -p "require('./package.json').version.split('.').slice(0,2).join('.')")
+          echo "VERSION=$BASE.$COUNT" >> "$GITHUB_ENV"
+          echo "Version $BASE.$COUNT (code $COUNT)"
 
       - uses: actions/setup-node@v4
         with:
@@ -45,8 +53,11 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Unit tests
-        run: npm test
+      - name: Typecheck, lint and unit tests
+        run: |
+          npm run typecheck
+          npm run lint
+          npm test
 
       - name: Build web app
         run: npm run build
@@ -71,8 +82,6 @@ jobs:
           CRATE_KEYSTORE_PASSWORD: ${{ secrets.CRATE_KEYSTORE_PASSWORD }}
           CRATE_KEY_ALIAS: ${{ secrets.CRATE_KEY_ALIAS }}
           CRATE_KEY_PASSWORD: ${{ secrets.CRATE_KEY_PASSWORD }}
-          CRATE_VERSION_CODE: ${{ github.run_number }}
-          CRATE_VERSION_NAME: ${{ env.VERSION }}
         run: |
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
@@ -91,7 +100,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "Release v$VERSION already exists; nothing to do."
+            exit 0
+          fi
+          # The release notes are the merge commit's message (the PR summary),
+          # which the in-app updater shows under "Version X is available".
+          git log -1 --format=%B "$GITHUB_SHA" | grep -v -e '^Co-Authored-By:' -e '^Claude-Session:' > notes.md
+          printf '\n\nBuilt from %s. Crate updates itself from this page; you can also download crate.apk here.\n' "${GITHUB_SHA::7}" >> notes.md
           gh release create "v$VERSION" crate.apk \
             --target "$GITHUB_SHA" \
             --title "Crate $VERSION" \
-            --notes "Built from ${GITHUB_SHA::7}. On your phone, download crate.apk and open it to install or update."
+            --notes-file notes.md

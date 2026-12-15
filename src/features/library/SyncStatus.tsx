@@ -1,4 +1,5 @@
 import type { SyncProgress } from '../../sync/sync';
+import { useDateLookups } from '../dates/lookups';
 
 const LABEL: Partial<Record<SyncProgress['phase'], string>> = {
   collection: 'Checking your folders',
@@ -11,8 +12,12 @@ export function SyncStatus({ sync, value, hasRecords }: {
   sync: SyncProgress; lastSync?: number; value?: { minimum: string; median: string; maximum: string }; currencyHint: string; hasRecords: boolean;
 }) {
   const active = sync.phase in LABEL;
+  const lookups = useDateLookups();
   return (
     <div className="sync-status">
+      {!active && lookups.running && (
+        <p className="small muted" role="status">Looking up exact release dates on MusicBrainz and Wikidata · {lookups.done} of {lookups.total}</p>
+      )}
       {active && (
         <div className="sync-progress" role="status" aria-live="polite">
           <span className="small">

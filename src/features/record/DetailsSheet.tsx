@@ -7,11 +7,25 @@ import { ShelfLine } from '../../ui/ShelfLine';
 import { DetailsPanel } from './DetailsPanel';
 
 type Snap = 'peek' | 'half' | 'full';
+
+function ownedNote(r: RecordView, lib: Library): string {
+  if (lib.records.some((x) => x.releaseId === r.releaseId)) return 'This pressing is in your collection';
+  const master = r.release?.master_id;
+  if (master && lib.records.some((x) => x.release?.master_id === master)) return 'You own another pressing of this album';
+  return 'From the Discogs database · not in your collection';
+}
 export const PEEK = 148;
 
 /** Pull-up sheet styled like an LP's back-cover liner notes. */
-export function DetailsSheet({ r, lib }: { r: RecordView; lib: Library }) {
+export function DetailsSheet({ r, lib, onSnap }: { r: RecordView; lib: Library; onSnap?: (open: boolean) => void }) {
   const [snap, setSnap] = useState<Snap>('peek');
+  // Starting a preview drops the sheet so the video card and turntable are visible.
+  useEffect(() => {
+    const on = () => setSnap('peek');
+    window.addEventListener('crate:preview-start', on);
+    return () => window.removeEventListener('crate:preview-start', on);
+  }, []);
+  useEffect(() => { onSnap?.(snap !== 'peek'); }, [snap, onSnap]);
   const [vh, setVh] = useState(() => window.innerHeight);
   const y = useMotionValue(window.innerHeight - 56 - PEEK); // start closed, so the sheet never flashes open
   const controls = useDragControls();
@@ -60,7 +74,7 @@ export function DetailsSheet({ r, lib }: { r: RecordView; lib: Library }) {
         </button>
         <h1 className="liner-title">{r.title}</h1>
         <p className="liner-artist">{r.artist}</p>
-        <div className="liner-shelf"><ShelfLine r={r} /></div>
+        {r.browse ? <p className="liner-shelf liner-note">{ownedNote(r, lib)}</p> : <div className="liner-shelf"><ShelfLine r={r} /></div>}
       </div>
       <div ref={scroller} className="sheet-body" style={{ overflowY: snap === 'peek' ? 'hidden' : 'auto' }}
         onScroll={(e) => { if (snap === 'half' && e.currentTarget.scrollTop > 24) setSnap('full'); }}>

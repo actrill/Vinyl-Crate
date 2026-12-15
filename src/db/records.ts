@@ -1,11 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo } from 'react';
 import type { DiscogsCustomField, DiscogsRelease } from '../api/types';
-import { resolveOriginalDate, type DateSource, type PartialDate } from '../lib/anniversary';
+import { resolveOriginalDate, type OriginalDate } from '../lib/anniversary';
 import { formatArtists, folderDisplayName } from '../lib/format';
 import { computeShelf, type ShelfPosition } from '../lib/shelf';
 import { defaultSortName } from '../lib/sortName';
-import { db, type FolderRow, type ImageRole, type ItemRow, type LocalRow, type MasterRow, type PriceRow } from './db';
+import { db, type DateLookupRow, type FolderRow, type ImageRole, type ItemRow, type LocalRow, type MasterRow, type PriceRow } from './db';
 
 /** Everything the UI needs about one copy in the collection. */
 export interface RecordView {
@@ -19,7 +19,7 @@ export interface RecordView {
   defaultSortName: string;
   sortNameIsCustom: boolean;
   pressingYear: number | null;
-  original: { date: PartialDate; source: DateSource } | null;
+  original: OriginalDate | null;
   label: string;
   catno: string;
   formatSummary: string;
@@ -36,6 +36,8 @@ export interface RecordView {
   price?: PriceRow;
   local?: LocalRow;
   shelf: ShelfPosition;
+  /** Opened from Browse: not in your collection (no shelf, condition or notes). */
+  browse?: boolean;
 }
 
 export interface Library {
@@ -62,6 +64,7 @@ export function formatSummary(rel: DiscogsRelease | undefined, item: ItemRow): s
 export function buildLibrary(
   folders: FolderRow[], items: ItemRow[], releases: Map<number, DiscogsRelease>, masters: Map<number, MasterRow>,
   prices: Map<number, PriceRow>, locals: Map<number, LocalRow>, fields: DiscogsCustomField[], currency: string,
+  lookups: Map<number, DateLookupRow> = new Map(),
 ): Omit<Library, 'loaded'> {
   const mediaF = findField(fields, /media\s*condition/i);
   const sleeveF = findField(fields, /sleeve\s*condition/i);
@@ -80,6 +83,7 @@ export function buildLibrary(
     const original = resolveOriginalDate({
       manualDate: local?.manualDate, releaseReleased: rel?.released, releaseYear: rel?.year || it.basic.year || null,
       masterYear: master?.year || null, masterMainReleased: master?.mainReleased,
+      external: externalDate(lookups.get(it.releaseId)),
     });
     const label = (rel?.labels ?? it.basic.labels)[0];
     return { it, rel, local, def, original, label };
@@ -136,6 +140,11 @@ export function buildLibrary(
   return { folders: ordered, records, byInstance: new Map(records.map((r) => [r.instanceId, r])), byFolder, fields, currency };
 }
 
+function externalDate(l: DateLookupRow | undefined) {
+  if (!l || l.status !== 'resolved' || !l.date || !l.source) return null;
+  return { date: l.date, source: l.source, discogsYear: l.discogsYear, needsReview: l.needsReview && !l.confirmed };
+}
+
 /** Image chosen by the user for a role, else a reasonable guess. */
 export function imageForRole(rel: DiscogsRelease | undefined, local: LocalRow | undefined, role: ImageRole): string | undefined {
   const imgs = rel?.images ?? [];
@@ -159,8 +168,11 @@ export function imageForRole(rel: DiscogsRelease | undefined, local: LocalRow | 
  */
 export function guessImage<T extends { type: string; width: number; height: number }>(imgs: T[], role: ImageRole): T | undefined {
   const primary = imgs.find((i) => i.type === 'primary') ?? imgs[0];
-  const rest = imgs.filter((i) => i !== primary);
+  // A roughly 2:1 photo is almost always an opened gatefold, never a back cover or a label.
+  const spread = imgs.find((i) => i !== primary && isSpread(i));
+  const rest = imgs.filter((i) => i !== primary && i !== spread);
   switch (role) {
+    case 'gatefoldSpread': return spread;
     case 'front': return primary;
     case 'back': return rest[0];
     case 'labelA': return rest[1];
@@ -169,11 +181,18 @@ export function guessImage<T extends { type: string; width: number; height: numb
   }
 }
 
+/** Width about twice the height (an opened gatefold photographed flat). */
+export function isSpread(i: { width: number; height: number }): boolean {
+  if (!i.width || !i.height) return false;
+  const a = i.width / i.height;
+  return a >= 1.75 && a <= 2.3;
+}
+
 export function roleOfImage(rel: DiscogsRelease | undefined, local: LocalRow | undefined, index: number): ImageRole {
   const explicit = local?.imageRoles?.[index];
   if (explicit) return explicit;
   const imgs = rel?.images ?? [];
-  for (const role of ['front', 'back', 'labelA', 'labelB'] as const) {
+  for (const role of ['front', 'back', 'labelA', 'labelB', 'gatefoldSpread'] as const) {
     if (imgs[index] && guessImage(imgs, role) === imgs[index]) return role;
   }
   return 'other';
@@ -189,7 +208,8 @@ export function useLibrary(): Library {
       db.folders.toArray(), db.items.toArray(), db.releases.toArray(), db.masters.toArray(), db.prices.toArray(),
       db.local.toArray(), db.meta.get('fields'), db.meta.get('currency'),
     ]);
-    return { folders, items, releases, masters, prices, locals, fields: (fieldsRow?.value ?? []) as DiscogsCustomField[], currency: (currencyRow?.value as string) ?? 'USD' };
+    const lookups = await db.dateLookups.toArray();
+    return { folders, items, releases, masters, prices, locals, lookups, fields: (fieldsRow?.value ?? []) as DiscogsCustomField[], currency: (currencyRow?.value as string) ?? 'USD' };
   }, []);
   return useMemo(() => {
     if (!data) return { folders: [], records: [], byInstance: new Map(), byFolder: new Map(), fields: [], currency: 'USD', loaded: false };
@@ -197,10 +217,36 @@ export function useLibrary(): Library {
       ...buildLibrary(
         data.folders, data.items, new Map(data.releases.map((r) => [r.id, r.data])), new Map(data.masters.map((m) => [m.id, m])),
         new Map(data.prices.map((p) => [p.releaseId, p])), new Map(data.locals.map((l) => [l.releaseId, l])), data.fields, data.currency,
+        new Map(data.lookups.map((l) => [l.releaseId, l])),
       ),
       loaded: true,
     };
   }, [data]);
+}
+
+/**
+ * A record screen for a release found in Browse. It reuses everything the
+ * collection view shows except your copy: there is no shelf slot, condition,
+ * rating or image tagging.
+ */
+export function browseView(rel: DiscogsRelease, masterYear: number | null, masterMainReleased: string | null): RecordView {
+  const formats = rel.formats ?? [];
+  const label = rel.labels?.[0];
+  return {
+    instanceId: -rel.id, releaseId: rel.id, folderId: -1, folderName: '',
+    title: rel.title, artist: formatArtists(rel.artists ?? []),
+    sortName: '', defaultSortName: '', sortNameIsCustom: false,
+    pressingYear: rel.year || null,
+    original: resolveOriginalDate({ releaseReleased: rel.released, releaseYear: rel.year || null, masterYear, masterMainReleased }),
+    label: label?.name.replace(/\s+\(\d+\)$/, '') ?? '', catno: label?.catno ?? '',
+    formatSummary: [...new Set(formats.flatMap((f) => [...(f.descriptions ?? []), ...(f.text ? [f.text] : [])]))].join(', '),
+    genres: rel.genres ?? [], styles: rel.styles ?? [],
+    coverUrl: guessImage(rel.images ?? [], 'front')?.uri ?? '',
+    otherFields: [], rating: 0, dateAdded: '',
+    release: rel,
+    shelf: { folderId: -1, slot: 0, of: 0 },
+    browse: true,
+  };
 }
 
 export function shelfSentence(r: Pick<RecordView, 'folderName' | 'shelf'>): string {

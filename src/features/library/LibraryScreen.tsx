@@ -1,11 +1,17 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { LayoutGrid, Library as ShelfIcon, RefreshCw } from 'lucide-react';
-import { useRef } from 'react';
+import { Headphones, LayoutGrid, Library as ShelfIcon, RefreshCw } from 'lucide-react';
+import { useMemo, useRef } from 'react';
 import { db } from '../../db/db';
 import type { Library } from '../../db/records';
 import { relativeTime } from '../../lib/format';
-import { syncNow } from '../../state/hooks';
+import { syncNow, useReducedMotion } from '../../state/hooks';
+import { SessionSetupSheet } from '../session/SessionSetupSheet';
+import { SessionTray } from '../session/SessionTray';
+import { useSessionRunner } from '../session/runner';
+import { useSession } from '../session/sessionStore';
+import type { ShelfRowHandle } from './ShelfRow';
+import '../session/session.css';
 import { saveView } from '../../state/settings';
 import { useApp } from '../../state/store';
 import { PullToRefresh } from '../../ui/PullToRefresh';
@@ -33,7 +39,19 @@ export function LibraryScreen({ lib, covered }: { lib: Library; covered: boolean
   const direction = index >= prevIndex.current ? 1 : -1;
   prevIndex.current = index;
 
-  const records = lib.byFolder.get(folder) ?? [];
+  const reduced = useReducedMotion();
+  const shelf = useRef<ShelfRowHandle>(null);
+  const session = useSession((s) => s.active);
+  const setupOpen = useSession((s) => s.setupOpen);
+  useSessionRunner(shelf, lib, reduced);
+
+  // During a session, picked records leave the row and the gap closes.
+  const records = useMemo(() => {
+    const all = lib.byFolder.get(folder) ?? [];
+    if (!session) return all;
+    const out = new Set(session.picks.slice(0, session.revealed));
+    return all.filter((r) => !out.has(r.instanceId));
+  }, [lib.byFolder, folder, session]);
   const toggleView = () => {
     const next = view === 'grid' ? 'shelf' : 'grid';
     useApp.getState().setView(next);
@@ -57,7 +75,14 @@ export function LibraryScreen({ lib, covered }: { lib: Library; covered: boolean
       <SyncStatus sync={sync} lastSync={meta?.lastSync} value={meta?.value} currencyHint={lib.currency} hasRecords={lib.records.length > 0} />
       <OnThisDay lib={lib} />
 
-      {lib.folders.length > 0 && <FolderTabs folders={lib.folders} selected={folder} onSelect={setFolder} total={lib.records.length} lib={lib} />}
+      {lib.folders.length > 0 && (
+        <div className="library-filter">
+          <FolderTabs folders={lib.folders} selected={folder} onSelect={(id) => { if (!session) setFolder(id); }} total={lib.records.length} lib={lib} />
+          <button className="btn session-btn" onClick={() => useSession.getState().set({ setupOpen: true })} disabled={!!session || lib.records.length < 2}>
+            <Headphones size={18} aria-hidden /> Session
+          </button>
+        </div>
+      )}
 
       <AnimatePresence mode="popLayout" initial={false} custom={direction}>
         <motion.div
@@ -79,10 +104,13 @@ export function LibraryScreen({ lib, covered }: { lib: Library; covered: boolean
           )}
           {records.length > 0 && (view === 'grid'
             ? <RecordGrid records={records} showFolderHeaders={folder === 0} lib={lib} hidden={covered} />
-            : <ShelfView records={records} showFolderHeaders={folder === 0} lib={lib} />)}
+            : <ShelfView ref={shelf} records={records} filterId={folder} covered={covered} wrap={!!session} caption={!session || session.phase === 'ready'}
+                flyingId={session?.rerolling ?? null} />)}
         </motion.div>
       </AnimatePresence>
-      <p className="small muted last-sync">Last synced {relativeTime(meta?.lastSync)}</p>
+      <p className={`small muted last-sync ${session ? 'library-with-tray' : ''}`}>Last synced {relativeTime(meta?.lastSync)}</p>
+      {setupOpen && <SessionSetupSheet lib={lib} />}
+      {session && !covered && <SessionTray lib={lib} shelf={shelf} reduced={reduced} />}
     </PullToRefresh>
   );
 }

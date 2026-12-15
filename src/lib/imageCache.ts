@@ -61,14 +61,34 @@ async function srcFromRow(key: string): Promise<string | null> {
   return src;
 }
 
-async function store(key: string, blob: Blob): Promise<void> {
+// Images seen only while browsing the Discogs database are marked transient
+// and removed after 7 days (see evictTransientImages).
+const transientUrls = new Set<string>();
+export function markTransient(urls: Array<string | undefined>) { for (const u of urls) if (u) transientUrls.add(u); }
+
+async function store(key: string, blob: Blob, transient: boolean): Promise<void> {
+  const extra = transient ? { transient: true } : {};
   if (native) {
     const path = `${DIR}/${fileName(key)}`;
     await Filesystem.writeFile({ path, data: await blobToBase64(blob), directory: Directory.Data, recursive: true });
-    await db.images.put({ key, path, bytes: blob.size, createdAt: Date.now() });
+    await db.images.put({ key, path, bytes: blob.size, createdAt: Date.now(), ...extra });
   } else {
-    await db.images.put({ key, blob, bytes: blob.size, createdAt: Date.now() });
+    await db.images.put({ key, blob, bytes: blob.size, createdAt: Date.now(), ...extra });
   }
+}
+
+/** Remove transient (Browse) images older than `maxAgeMs`. Collection images are never touched. */
+export async function evictTransientImages(maxAgeMs: number): Promise<number> {
+  const cutoff = Date.now() - maxAgeMs;
+  const old = await db.images.where('createdAt').below(cutoff).filter((r) => !!r.transient).toArray();
+  for (const r of old) {
+    const u = objectUrls.get(r.key);
+    if (u?.startsWith('blob:')) URL.revokeObjectURL(u);
+    objectUrls.delete(r.key);
+    if (r.path) { try { await Filesystem.deleteFile({ path: r.path, directory: Directory.Data }); } catch { /* gone */ } }
+  }
+  await db.images.bulkDelete(old.map((r) => r.key));
+  return old.length;
 }
 
 /** Download (once) and cache both sizes of an image. Returns the local src for `size`. */
@@ -83,8 +103,9 @@ export async function cacheImage(url: string, size: ImageSize = 'thumb'): Promis
     try {
       const original = await fetcher(url);
       const [full, thumb] = await Promise.all([resize(original, MAX.full), resize(original, MAX.thumb)]);
-      await store(keyFor(url, 'full'), full);
-      await store(keyFor(url, 'thumb'), thumb);
+      const transient = transientUrls.has(url);
+      await store(keyFor(url, 'full'), full, transient);
+      await store(keyFor(url, 'thumb'), thumb, transient);
       return srcFromRow(key);
     } catch {
       return null;

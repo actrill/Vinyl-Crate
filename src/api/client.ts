@@ -1,7 +1,7 @@
 import type {
   DiscogsCollectionItem, DiscogsCollectionPage, DiscogsCollectionValue, DiscogsCustomField,
   DiscogsFolder, DiscogsIdentity, DiscogsMarketplaceStats, DiscogsMaster, DiscogsPriceSuggestions,
-  DiscogsProfile, DiscogsRelease,
+  DiscogsProfile, DiscogsRelease, DiscogsSearchPage, DiscogsSearchParams,
 } from './types';
 import { API_BASE, type HttpResponse, type Transport } from './transport';
 import { RateLimitedQueue, type Priority } from './queue';
@@ -101,6 +101,15 @@ export class DiscogsClient {
   async release(id: number, currency?: string, priority: Priority = 'normal'): Promise<DiscogsRelease> {
     const q = currency ? `?curr_abbr=${encodeURIComponent(currency)}` : '';
     return (await this.get<DiscogsRelease>(`/releases/${id}${q}`, priority)).data;
+  }
+
+  /** GET /database/search — read-only search of the Discogs database. */
+  async search(params: DiscogsSearchParams, page = 1, perPage = 30): Promise<DiscogsSearchPage> {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) if (v) q.set(k, String(v));
+    q.set('per_page', String(perPage));
+    q.set('page', String(page));
+    return (await this.get<DiscogsSearchPage>(`/database/search?${q}`, 'high')).data;
   }
 
   /** GET /masters/{master_id} */

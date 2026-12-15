@@ -8,6 +8,9 @@ import { formatPartialDate, isMilestone, parseDiscogsDate, toIsoDate } from '../
 import { formatAddedDate, formatArtists } from '../../lib/format';
 import { stripDisambiguation } from '../../lib/sortName';
 import { useApp } from '../../state/store';
+import { TrackPlayButton } from '../previews/PreviewUI';
+import { isGatefold } from '../../lib/gatefold';
+import { confirmLookup } from '../dates/lookups';
 import { PricesTable } from './PricesTable';
 
 const SOURCE_TEXT: Record<string, string> = {
@@ -16,6 +19,8 @@ const SOURCE_TEXT: Record<string, string> = {
   master: 'Year of the original release on Discogs',
   release: 'From this release on Discogs',
   'release-year': 'Year of this release on Discogs',
+  musicbrainz: 'From MusicBrainz (Discogs only had the year)',
+  wikidata: 'From Wikidata (Discogs only had the year)',
 };
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -32,9 +37,12 @@ export function cleanDiscogsMarkup(s: string): string {
 }
 
 function groupTracks(list: DiscogsTrack[]) {
-  const groups: Array<{ side: string; heading?: string; tracks: DiscogsTrack[] }> = [];
-  for (const t of list.flatMap((t) => (t.type_ === 'index' && t.sub_tracks?.length ? t.sub_tracks : [t]))) {
-    if (t.type_ === 'heading') { groups.push({ side: '', heading: t.title, tracks: [] }); continue; }
+  const groups: Array<{ side: string; heading?: string; tracks: Array<DiscogsTrack & { playIndex: number }> }> = [];
+  let n = 0;
+  for (const raw of list.flatMap((t) => (t.type_ === 'index' && t.sub_tracks?.length ? t.sub_tracks : [t]))) {
+    if (raw.type_ === 'heading') { groups.push({ side: '', heading: raw.title, tracks: [] }); continue; }
+    // Same numbering as playableTracks() (headings and untitled rows skipped).
+    const t = { ...raw, playIndex: raw.title ? n++ : -1 };
     const side = t.position.match(/^([A-Za-z]+)/)?.[1]?.toUpperCase() ?? '';
     const last = groups[groups.length - 1];
     if (last && (last.side === side || (last.heading && !last.side && !last.tracks.length))) { last.side ||= side; last.tracks.push(t); }
@@ -104,16 +112,20 @@ export function DetailsPanel({ r }: { r: RecordView; lib: Library }) {
               {r.original ? formatPartialDate(r.original.date) : 'Unknown'}
               {age !== null && age > 0 && <span className={isMilestone(age) ? 'milestone-tag' : undefined}> · {age} years{isMilestone(age) ? ', a milestone this year' : ''}</span>}
               {r.original && <span className="liner-note block">{SOURCE_TEXT[r.original.source]}</span>}
-              <DateEditor r={r} />
+              {r.original?.needsReview && (
+                <span className="liner-note block">One year off from Discogs, so it may be wrong. <button className="liner-btn" onClick={() => void confirmLookup(r.releaseId)}>It’s right</button></span>
+              )}
+              {!r.browse && <DateEditor r={r} />}
             </dd>
           </div>
           <div><dt>This pressing</dt><dd>{r.pressingYear ?? '—'}{rel?.released_formatted && rel.released_formatted !== String(r.pressingYear) ? ` (${rel.released_formatted})` : ''}</dd></div>
+          {isGatefold(rel?.formats, rel?.notes) && <div><dt>Sleeve</dt><dd>Gatefold</dd></div>}
           {rel?.country && <div><dt>Country</dt><dd>{rel.country}</dd></div>}
           <div><dt>Format</dt><dd>{(rel?.formats ?? []).map((f) => [f.qty !== '1' ? `${f.qty} × ` : '', f.name, ...(f.descriptions?.length ? [`, ${f.descriptions.join(', ')}`] : []), f.text ? ` (${f.text})` : ''].join('')).join('; ') || r.formatSummary}</dd></div>
         </dl>
       </Section>
 
-      <Section title="My copy">
+      {!r.browse && <Section title="My copy">
         <dl className="facts">
           <div><dt>Media</dt><dd>{r.media ?? 'Not graded'}</dd></div>
           <div><dt>Sleeve</dt><dd>{r.sleeve ?? 'Not graded'}</dd></div>
@@ -122,7 +134,7 @@ export function DetailsPanel({ r }: { r: RecordView; lib: Library }) {
           <div><dt>My rating</dt><dd aria-label={r.rating ? `${r.rating} out of 5` : 'Not rated'}>{r.rating ? '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating) : 'Not rated'}</dd></div>
         </dl>
         {r.notes && <p className="liner-notes-text">{r.notes}</p>}
-      </Section>
+      </Section>}
 
       <Section title="Prices"><PricesTable r={r} /></Section>
 
@@ -134,6 +146,7 @@ export function DetailsPanel({ r }: { r: RecordView; lib: Library }) {
               <ol className="tracks">
                 {g.tracks.map((t, j) => (
                   <li key={j}>
+                    {t.playIndex >= 0 ? <TrackPlayButton r={r} index={t.playIndex} title={t.title} /> : <span className="track-play-gap" />}
                     <span className="pos">{t.position}</span>
                     <span className="t-title">{t.title}{t.extraartists?.length ? <span className="liner-note block">{formatArtists(t.extraartists.filter((a) => a.role)).slice(0, 120)}</span> : null}</span>
                     <span className="dur">{t.duration}</span>

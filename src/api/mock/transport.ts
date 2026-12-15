@@ -1,6 +1,6 @@
 import type { HttpResponse, Transport } from '../transport';
 import type {
-  DiscogsArtistRef, DiscogsCollectionItem, DiscogsImage, DiscogsRelease, DiscogsTrack,
+  DiscogsArtistRef, DiscogsCollectionItem, DiscogsImage, DiscogsRelease, DiscogsSearchPage, DiscogsSearchResult, DiscogsTrack, DiscogsVideo,
 } from '../types';
 import { MOCK_FIELDS, MOCK_FOLDERS, MOCK_RECORDS, type MockRecord } from './data';
 import { drawMockImage } from './images';
@@ -25,9 +25,12 @@ const notFound = (): HttpResponse => ({ status: 404, headers: {}, data: { messag
 const artistRefs = (r: MockRecord): DiscogsArtistRef[] =>
   r.artists.map(([name, join], i) => ({ id: 5000 + i, name, anv: '', join: join ?? '', role: '', tracks: '' }));
 
+/** Every fourth demo record is a gatefold with a photo of the opened sleeve. */
+export function mockGatefold(r: MockRecord): boolean { return r.id % 4 === 0 && r.images >= 2; }
+
 function images(r: MockRecord): DiscogsImage[] {
   const kinds = ['front', 'back', 'labelA', 'labelB'].slice(0, r.images);
-  return kinds.map((k, i) => ({
+  const list = kinds.map((k, i) => ({
     type: i === 0 ? 'primary' : 'secondary',
     uri: `mock://img/${r.id}/${k}`,
     uri150: `mock://img/${r.id}/${k}`,
@@ -35,6 +38,11 @@ function images(r: MockRecord): DiscogsImage[] {
     width: 1000,
     height: 1000,
   }));
+  if (mockGatefold(r)) {
+    const u = `mock://img/${r.id}/spread`;
+    list.push({ type: 'secondary', uri: u, uri150: u, resource_url: u, width: 2000, height: 1000 });
+  }
+  return list;
 }
 
 function tracks(r: MockRecord): DiscogsTrack[] {
@@ -51,7 +59,7 @@ function basic(r: MockRecord) {
     year: r.year,
     thumb: `mock://img/${r.id}/front`,
     cover_image: `mock://img/${r.id}/front`,
-    formats: [{ name: 'Vinyl', qty: '1', descriptions: r.formats }],
+    formats: [{ name: 'Vinyl', qty: '1', descriptions: r.formats, ...(mockGatefold(r) ? { text: 'Gatefold' } : {}) }],
     labels: [{ id: 1, name: r.label, catno: r.catno }],
     artists: artistRefs(r),
     genres: r.genres,
@@ -64,6 +72,20 @@ function item(r: MockRecord, i: number): DiscogsCollectionItem {
   const notes = [{ field_id: 1, value: r.media }, { field_id: 2, value: r.sleeve }];
   if (r.notes) notes.push({ field_id: 3, value: r.notes });
   return { id: r.id, instance_id: 1_000_000 + i, folder_id: r.folder, rating: r.rating, date_added: r.dateAdded, basic_information: basic(r), notes };
+}
+
+/** Demo video links: some releases have per-track videos, some a full-album video, some none. */
+export function mockVideos(r: MockRecord): DiscogsVideo[] {
+  const t = tracks(r).map((x) => [x.position, x.title, x.duration] as const);
+  const artist = r.artists.map(([n]) => n).join(' & ');
+  const vid = (n: number) => `https://www.youtube.com/watch?v=${`mk${r.id}${n}`.padEnd(11, 'x').slice(0, 11)}`;
+  if (!t.length) return [];
+  if (r.id % 3 === 0) return t.slice(0, 3).map(([, title, dur], i) => ({ uri: vid(i), title: `${artist} - ${title} (Remastered)`, description: title, duration: (Number(dur.split(':')[0]) * 60 + Number(dur.split(':')[1])) || 300, embed: true }));
+  if (r.id % 3 === 1) {
+    const total = t.reduce((s, [, , d]) => s + Number(d.split(':')[0]) * 60 + Number(d.split(':')[1]), 0);
+    return [{ uri: vid(9), title: `${artist} – ${r.title} (Full Album)`, description: `${r.title} full album`, duration: total, embed: true }];
+  }
+  return [];
 }
 
 function release(r: MockRecord): DiscogsRelease {
@@ -79,7 +101,7 @@ function release(r: MockRecord): DiscogsRelease {
       { id: 2, name: 'Sample Pressing Plant', catno: '', entity_type_name: 'Pressed By' },
       { id: 3, name: 'Sample Mastering Studio', catno: '', entity_type_name: 'Lacquer Cut At' },
     ],
-    formats: [{ name: 'Vinyl', qty: '1', descriptions: r.formats }],
+    formats: [{ name: 'Vinyl', qty: '1', descriptions: r.formats, ...(mockGatefold(r) ? { text: 'Gatefold' } : {}) }],
     country: r.country,
     genres: r.genres,
     styles: r.styles,
@@ -98,7 +120,42 @@ function release(r: MockRecord): DiscogsRelease {
     resource_url: `https://api.discogs.com/releases/${r.id}`,
     lowest_price: Math.round(r.value * 0.7 * 100) / 100,
     num_for_sale: forSale,
+    videos: mockVideos(r),
   };
+}
+
+/** Demo database search: the demo records, their original pressings (not owned) and masters. */
+function mockSearch(sp: URLSearchParams): DiscogsSearchPage {
+  const type = sp.get('type') ?? 'release';
+  const q = (sp.get('q') ?? '').toLowerCase().trim();
+  const year = sp.get('year'), label = (sp.get('label') ?? '').toLowerCase(), artistQ = (sp.get('artist') ?? '').toLowerCase();
+  const artistOf = (r: MockRecord) => r.artists.map(([n, j]) => `${n}${j ? ` ${j} ` : ''}`).join('').trim();
+  const match = (r: MockRecord) => (!q || `${artistOf(r)} ${r.title} ${r.label}`.toLowerCase().includes(q))
+    && (!label || r.label.toLowerCase().includes(label)) && (!artistQ || artistOf(r).toLowerCase().includes(artistQ));
+  const recs = MOCK_RECORDS.filter(match);
+  let results: DiscogsSearchResult[];
+  if (type === 'artist') {
+    const names = [...new Set(recs.flatMap((r) => r.artists.map(([n]) => n)))];
+    results = names.map((n, i) => ({ id: 90000 + i, type: 'artist', title: n, thumb: '', cover_image: '' }));
+  } else if (type === 'master') {
+    results = recs.filter((r) => r.master).map((r) => ({
+      id: r.master!.id, type: 'master', master_id: r.master!.id, title: `${artistOf(r)} - ${r.title}`, year: String(r.master!.year),
+      thumb: `mock://img/${r.id}/front`, cover_image: `mock://img/${r.id}/front`, label: [r.label], catno: r.catno, format: ['Vinyl', 'LP'],
+    }));
+  } else {
+    results = recs.flatMap((r) => {
+      const own: DiscogsSearchResult = {
+        id: r.id, type: 'release', master_id: r.master?.id ?? null, title: `${artistOf(r)} - ${r.title}`, year: String(r.year),
+        thumb: `mock://img/${r.id}/front`, cover_image: `mock://img/${r.id}/front`, label: [r.label], catno: r.catno, format: ['Vinyl', ...r.formats], country: r.country,
+      };
+      // Another pressing of the same album that isn't in the demo collection.
+      const other: DiscogsSearchResult[] = r.master ? [{ ...own, id: r.master.id + 200000, year: String(r.master.year), catno: `${r.catno}-OG` }] : [];
+      return [own, ...other];
+    });
+  }
+  if (year) results = results.filter((x) => x.year === year);
+  const per = Number(sp.get('per_page') ?? 50), page = Number(sp.get('page') ?? 1);
+  return { pagination: { page, pages: Math.max(1, Math.ceil(results.length / per)), per_page: per, items: results.length }, results: results.slice((page - 1) * per, page * per) };
 }
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -142,6 +199,7 @@ export const mockTransport: Transport = {
       return ok({ id: r.master.id, title: r.title, year: r.master.year, main_release: r.master.id + 200000,
         main_release_url: `https://api.discogs.com/releases/${r.master.id + 200000}`, uri: '' });
     }
+    if (p === '/database/search') return ok(mockSearch(u.searchParams));
     if ((m = p.match(/^\/marketplace\/price_suggestions\/(\d+)$/))) {
       const r = MOCK_RECORDS.find((x) => x.id === Number(m![1]));
       if (!r) return notFound();
@@ -159,7 +217,7 @@ export const mockTransport: Transport = {
     if (!m) throw new Error('Unknown mock image');
     const r = MOCK_RECORDS.find((x) => x.id === Number(m[1]));
     if (!r) throw new Error('Unknown mock image');
-    return drawMockImage(r, m[2] as 'front' | 'back' | 'labelA' | 'labelB');
+    return drawMockImage(r, m[2] as 'front' | 'back' | 'labelA' | 'labelB' | 'spread');
   },
 };
 

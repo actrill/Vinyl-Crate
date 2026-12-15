@@ -1,0 +1,13 @@
+.browse .chip-row { margin: 10px 0 0; }
+.browse-filters { display: grid; grid-template-columns: 5.5em 1fr auto; gap: 8px; margin: 10px 0 4px; }
+.browse-filters .input { min-width: 0; }
+.browse-artist { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0 0; }
+.browse .result { gap: 14px; }
+.browse .result-cover { width: 64px; flex-shrink: 0; }
+.browse .result-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; text-align: left; }
+.browse .result-title { font-weight: 500; }
+.browse-icon { height: 64px; display: grid; place-items: center; border-radius: 50%; background: var(--bg-raised); color: var(--text-2); }
+.owned-badge { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; }
+.owned-badge.this { background: var(--accent); color: var(--accent-ink); }
+.owned-badge.other { border: 1px solid var(--accent); color: var(--accent); }
+.browse-more { width: 100%; margin: 12px 0 24px; }

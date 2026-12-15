@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { RUNOUT } from '../../lib/groove';
+
+export { durationSeconds, trackBands } from '../../lib/groove';
 
 // All inspector textures are built here at a capped size (covers 1024 px,
 // labels 512 px, groove maps 1024 px) and are disposed by the caller when the
@@ -6,8 +9,6 @@ import * as THREE from 'three';
 
 export const COVER_SIZE = 1024;
 export const LABEL_SIZE = 512;
-/** Fraction of the groove ring (from the inside) that is smooth run-out. */
-const RUNOUT = 0.2;
 
 export async function loadBitmap(src: string | null | undefined): Promise<ImageBitmap | null> {
   if (!src) return null;
@@ -111,6 +112,17 @@ export function coverTexture(img: ImageBitmap | null, opts: { seed: number; fall
   }
   ageSurface(ctx, COVER_SIZE, opts.seed);
   return finish(c, opts.maxAniso);
+}
+
+/** One inside panel of a gatefold: a whole image, or the left/right half of a full spread. */
+export function insideTexture(img: ImageBitmap, half: 'left' | 'right' | null, seed: number, maxAniso: number): THREE.CanvasTexture {
+  const [c, ctx] = canvas(COVER_SIZE);
+  const w = half ? img.width / 2 : img.width;
+  const s = Math.min(w, img.height);
+  const x0 = (half === 'right' ? img.width / 2 : 0) + (w - s) / 2;
+  ctx.drawImage(img, x0, (img.height - s) / 2, s, s, 0, 0, COVER_SIZE, COVER_SIZE);
+  ageSurface(ctx, COVER_SIZE, seed);
+  return finish(c, maxAniso);
 }
 
 /** Plain back for jackets without a back-cover image. */
@@ -239,20 +251,6 @@ export function grooveTextures(bands: number[], innerFrac: number, seed: number,
   return { normal: mk(n), aniso: mk(a) };
 }
 
-/** Where the quiet bands between tracks fall, as 0–1 positions from run-out to edge. */
-export function trackBands(durations: number[]): number[] {
-  const total = durations.reduce((s, d) => s + d, 0);
-  if (durations.length < 2 || total <= 0) return [];
-  const bands: number[] = [];
-  let acc = 0;
-  // Tracks are cut from the outside in; groove pitch is roughly constant.
-  for (let i = 0; i < durations.length - 1; i++) {
-    acc += durations[i]!;
-    bands.push(0.985 - (acc / total) * (0.985 - RUNOUT));
-  }
-  return bands.map((b) => Math.max(RUNOUT + 0.01, Math.min(0.98, b)));
-}
-
 /** Cardboard grain used as a bump map on the jacket. */
 export function cardboardBump(seed: number): THREE.CanvasTexture {
   const S = 256;
@@ -272,12 +270,4 @@ export function cardboardBump(seed: number): THREE.CanvasTexture {
   t.repeat.set(4, 4);
   t.colorSpace = THREE.NoColorSpace;
   return t;
-}
-
-/** Parse "9:22" into seconds. */
-export function durationSeconds(d: string | undefined): number {
-  if (!d) return 0;
-  const parts = d.split(':').map(Number);
-  if (parts.some((p) => !Number.isFinite(p))) return 0;
-  return parts.reduce((acc, p) => acc * 60 + p, 0);
 }

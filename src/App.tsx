@@ -5,19 +5,29 @@ import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
 import { useLibrary } from './db/records';
 import { AnniversariesScreen } from './features/anniversaries/AnniversariesScreen';
 import { onNotificationTap, rescheduleAnniversaries } from './features/anniversaries/notifications';
+import { runDateLookups } from './features/dates/lookups';
+import { DatesReview } from './features/settings/DatesReview';
+import { BrowseScreen } from './features/browse/BrowseScreen';
+import { evictBrowseCache } from './features/browse/cache';
+import { isMockUser } from './api/mock/transport';
 import { LibraryScreen } from './features/library/LibraryScreen';
 import { SearchScreen } from './features/search/SearchScreen';
 import { SettingsScreen } from './features/settings/SettingsScreen';
 import { SortNameEditor } from './features/settings/SortNameEditor';
+import { MoodEditor } from './features/settings/MoodEditor';
 import { SetupScreen } from './features/setup/SetupScreen';
 import { handleBack, onSyncFinished, syncIfStale, useReducedMotion } from './state/hooks';
+import { importLegacyLocalData } from './state/legacy';
 import { loadSettings } from './state/settings';
+import { afterLaunch, checkForUpdate } from './features/updates/updater';
+import { UpdateBanner } from './features/updates/UpdateUI';
 import { currentRoute, useApp, type Tab } from './state/store';
 import { AUTO_SYNC_AFTER_MS } from './sync/sync';
 import { BottomNav } from './ui/BottomNav';
 
 // The record screen pulls in three.js; load it on first use.
 const RecordScreen = lazy(() => import('./features/record/RecordScreen'));
+const BrowseRecord = lazy(() => import('./features/browse/BrowseRecord'));
 
 export function App() {
   const ready = useApp((s) => s.ready);
@@ -25,7 +35,18 @@ export function App() {
   const theme = useApp((s) => s.settings.theme);
   const reduced = useReducedMotion();
 
-  useEffect(() => { void loadSettings().then((s) => useApp.getState().setReady(s)); }, []);
+  useEffect(() => {
+    void (async () => {
+      // First launch after the 1.0 → 1.1 origin move: bring over on-device edits before showing anything.
+      await importLegacyLocalData();
+      const s = await loadSettings();
+      useApp.getState().setReady(s);
+      await afterLaunch();
+      void evictBrowseCache().catch(() => undefined);
+      // At most once a day; quiet if GitHub can't be reached.
+      void checkForUpdate(s.githubToken, true);
+    })();
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -69,7 +90,8 @@ function Shell() {
   const stack = useApp((s) => s.stack);
   const reminders = useApp((s) => s.settings.reminders);
   const lib = useLibrary();
-  const tab: Tab = stack[0]!.name === 'search' ? 'search' : stack[0]!.name === 'settings' ? 'settings' : 'library';
+  const first = stack[0]!.name;
+  const tab: Tab = first === 'search' || first === 'settings' || first === 'browse' ? first : 'library';
 
   // Keep scheduled anniversary notifications in step with dates, shelf slots and settings.
   const signature = useMemo(() => lib.records
@@ -83,10 +105,23 @@ function Shell() {
     const t = setTimeout(() => { void rescheduleAnniversaries(latest.current, reminders).catch(() => undefined); }, 1500);
     return () => clearTimeout(t);
   }, [signature, reminders, lib.loaded]);
-  useEffect(() => onSyncFinished(() => { void rescheduleAnniversaries(latest.current, useApp.getState().settings.reminders).catch(() => undefined); }), []);
+  useEffect(() => onSyncFinished(() => {
+    void rescheduleAnniversaries(latest.current, useApp.getState().settings.reminders).catch(() => undefined);
+    // Fill in missing dates once the records are fresh. Notifications follow
+    // automatically: the signature above changes when a date does.
+    void runDateLookups(latest.current, isMockUser(useApp.getState().settings.username ?? ''));
+  }), []);
+  // Also on launch, for records a previous session didn't get to.
+  const lookedUp = useRef(false);
+  useEffect(() => {
+    if (!lib.loaded || lookedUp.current || !lib.records.length) return;
+    lookedUp.current = true;
+    const t = setTimeout(() => void runDateLookups(latest.current, isMockUser(useApp.getState().settings.username ?? '')), 8000);
+    return () => clearTimeout(t);
+  }, [lib.loaded, lib.records.length]);
 
-  const isRecord = route.name === 'record';
-  const base = stack.filter((r) => r.name !== 'record').at(-1) ?? stack[0]!;
+  const isRecord = route.name === 'record' || route.name === 'release';
+  const base = stack.filter((r) => r.name !== 'record' && r.name !== 'release').at(-1) ?? stack[0]!;
 
   return (
     <LayoutGroup>
@@ -96,10 +131,16 @@ function Shell() {
           {renderBase(base, lib, isRecord)}
         </div>
         {!isRecord && <BottomNav active={tab} />}
+        {!isRecord && <UpdateBanner />}
         <AnimatePresence>
-          {isRecord && (
+          {route.name === 'record' && (
             <Suspense fallback={null}>
               <RecordScreen key={route.instanceId} instanceId={route.instanceId} lib={lib} />
+            </Suspense>
+          )}
+          {route.name === 'release' && (
+            <Suspense fallback={null}>
+              <BrowseRecord key={`r${route.releaseId}`} releaseId={route.releaseId} lib={lib} />
             </Suspense>
           )}
         </AnimatePresence>
@@ -114,6 +155,9 @@ function renderBase(route: ReturnType<typeof currentRoute>, lib: ReturnType<type
     case 'settings': return <SettingsScreen lib={lib} />;
     case 'anniversaries': return <AnniversariesScreen lib={lib} />;
     case 'sortNames': return <SortNameEditor lib={lib} />;
+    case 'moods': return <MoodEditor lib={lib} />;
+    case 'dates': return <DatesReview lib={lib} />;
+    case 'browse': return <BrowseScreen lib={lib} />;
     default: return <LibraryScreen lib={lib} covered={covered} />;
   }
 }

@@ -141,6 +141,15 @@ export interface DiscogsIdentifier {
   description?: string;
 }
 
+/** Community-submitted video links (almost always YouTube). Duration is in seconds. */
+export interface DiscogsVideo {
+  uri: string;
+  title: string;
+  description?: string;
+  duration?: number;
+  embed?: boolean;
+}
+
 export interface DiscogsRelease {
   id: number;
   title: string;
@@ -172,6 +181,7 @@ export interface DiscogsRelease {
   resource_url: string;
   lowest_price?: number | null;
   num_for_sale?: number;
+  videos?: DiscogsVideo[];
 }
 
 export interface DiscogsMaster {
@@ -199,4 +209,35 @@ export interface DiscogsMarketplaceStats {
 
 export interface DiscogsErrorBody {
   message?: string;
+}
+
+/** GET /database/search. Fields as documented for Discogs search results. */
+export interface DiscogsSearchResult {
+  id: number;
+  type: 'release' | 'master' | 'artist' | 'label';
+  master_id?: number | null;
+  title: string;
+  thumb?: string;
+  cover_image?: string;
+  year?: string;
+  label?: string[];
+  catno?: string;
+  format?: string[];
+  country?: string;
+  uri?: string;
+  resource_url?: string;
+}
+
+export interface DiscogsSearchPage {
+  pagination: { page: number; pages: number; per_page: number; items: number };
+  results: DiscogsSearchResult[];
+}
+
+export interface DiscogsSearchParams {
+  q?: string;
+  type: 'release' | 'master' | 'artist';
+  format?: string;
+  year?: string;
+  label?: string;
+  artist?: string;
 }

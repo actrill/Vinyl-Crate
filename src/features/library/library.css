@@ -25,23 +25,6 @@
 .grid-title { font-size: 0.875rem; line-height: 1.2; }
 .grid-artist { font-size: 0.8rem; color: var(--text-2); line-height: 1.2; margin-top: -4px; }
 
-.shelf { margin: 0 -4px; }
-.shelf-row {
-  list-style: none; margin: 0 0 18px; padding: 0 8px; display: flex; gap: 2px; align-items: flex-end;
-  border-bottom: 14px solid var(--walnut); border-radius: 0 0 3px 3px;
-  box-shadow: 0 14px 18px -10px rgba(0,0,0,0.45);
-}
-.spine {
-  border: 0; padding: 8px 0; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
-  border-radius: 2px 2px 0 0; box-shadow: inset -3px 0 4px rgba(0,0,0,0.18), inset 2px 0 2px rgba(255,255,255,0.08);
-}
-.spine-text {
-  writing-mode: vertical-rl; transform: rotate(180deg); font-size: 0.78rem; line-height: 1.1; white-space: nowrap; overflow: hidden;
-  text-overflow: ellipsis; max-height: calc(100% - 28px); text-align: left;
-}
-.spine-text strong { font-weight: 600; margin-left: 2px; }
-.spine-slot { font-size: 0.7rem; opacity: 0.8; }
-
 .on-this-day { margin: 4px 0 8px; }
 .on-this-day .section-title { margin-top: 8px; }
 .otd-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -50,3 +33,16 @@
 .otd-card .grow { display: flex; flex-direction: column; }
 .otd-card.milestone { box-shadow: inset 0 0 0 1px var(--accent); }
 .otd-card.milestone .small:first-of-type { color: var(--accent); }
+
+/* 3D shelf row */
+.shelf-view { margin: 4px -16px 0; }
+.shelf-stage { position: relative; }
+.shelf-row { position: absolute; inset: 0; outline: none; user-select: none; -webkit-user-select: none; }
+.shelf-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: var(--radius); }
+.shelf-handoff { position: absolute; opacity: 0; pointer-events: none; }
+.shelf-floor { position: absolute; left: 8%; right: 8%; bottom: 6%; height: 18px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(0,0,0,0.32), transparent); }
+:root[data-theme='light'] .shelf-floor { background: radial-gradient(closest-side, rgba(60,40,20,0.14), transparent); }
+.shelf-caption { padding: 4px 16px 0; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 52px; }
+.shelf-caption-title { margin: 0; font-size: 0.95rem; max-width: 100%; }
+.shelf-caption .shelf-line { justify-content: center; }

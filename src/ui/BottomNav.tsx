@@ -1,8 +1,9 @@
-import { Library, Search, Settings } from 'lucide-react';
+import { Globe, Library, Search, Settings } from 'lucide-react';
 import { useApp, type Tab } from '../state/store';
 
 const TABS: Array<{ id: Tab; label: string; Icon: typeof Library }> = [
   { id: 'library', label: 'Library', Icon: Library },
+  { id: 'browse', label: 'Browse', Icon: Globe },
   { id: 'search', label: 'Search', Icon: Search },
   { id: 'settings', label: 'Settings', Icon: Settings },
 ];
