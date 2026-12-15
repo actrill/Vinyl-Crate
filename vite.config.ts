@@ -36,7 +36,8 @@ export default defineConfig({
   },
   build: {
     target: 'es2022',
-    chunkSizeWarningLimit: 1500,
+    // The app loads from the phone's storage, and the 3D shelf needs three.js up front.
+    chunkSizeWarningLimit: 2000,
   },
   test: {
     environment: 'node',
