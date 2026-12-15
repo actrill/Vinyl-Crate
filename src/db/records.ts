@@ -1,11 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo } from 'react';
 import type { DiscogsCustomField, DiscogsRelease } from '../api/types';
-import { resolveOriginalDate, type DateSource, type PartialDate } from '../lib/anniversary';
+import { resolveOriginalDate, type OriginalDate } from '../lib/anniversary';
 import { formatArtists, folderDisplayName } from '../lib/format';
 import { computeShelf, type ShelfPosition } from '../lib/shelf';
 import { defaultSortName } from '../lib/sortName';
-import { db, type FolderRow, type ImageRole, type ItemRow, type LocalRow, type MasterRow, type PriceRow } from './db';
+import { db, type DateLookupRow, type FolderRow, type ImageRole, type ItemRow, type LocalRow, type MasterRow, type PriceRow } from './db';
 
 /** Everything the UI needs about one copy in the collection. */
 export interface RecordView {
@@ -19,7 +19,7 @@ export interface RecordView {
   defaultSortName: string;
   sortNameIsCustom: boolean;
   pressingYear: number | null;
-  original: { date: PartialDate; source: DateSource } | null;
+  original: OriginalDate | null;
   label: string;
   catno: string;
   formatSummary: string;
@@ -62,6 +62,7 @@ export function formatSummary(rel: DiscogsRelease | undefined, item: ItemRow): s
 export function buildLibrary(
   folders: FolderRow[], items: ItemRow[], releases: Map<number, DiscogsRelease>, masters: Map<number, MasterRow>,
   prices: Map<number, PriceRow>, locals: Map<number, LocalRow>, fields: DiscogsCustomField[], currency: string,
+  lookups: Map<number, DateLookupRow> = new Map(),
 ): Omit<Library, 'loaded'> {
   const mediaF = findField(fields, /media\s*condition/i);
   const sleeveF = findField(fields, /sleeve\s*condition/i);
@@ -80,6 +81,7 @@ export function buildLibrary(
     const original = resolveOriginalDate({
       manualDate: local?.manualDate, releaseReleased: rel?.released, releaseYear: rel?.year || it.basic.year || null,
       masterYear: master?.year || null, masterMainReleased: master?.mainReleased,
+      external: externalDate(lookups.get(it.releaseId)),
     });
     const label = (rel?.labels ?? it.basic.labels)[0];
     return { it, rel, local, def, original, label };
@@ -134,6 +136,11 @@ export function buildLibrary(
     byFolder.get(r.folderId)!.push(r);
   }
   return { folders: ordered, records, byInstance: new Map(records.map((r) => [r.instanceId, r])), byFolder, fields, currency };
+}
+
+function externalDate(l: DateLookupRow | undefined) {
+  if (!l || l.status !== 'resolved' || !l.date || !l.source) return null;
+  return { date: l.date, source: l.source, discogsYear: l.discogsYear, needsReview: l.needsReview && !l.confirmed };
 }
 
 /** Image chosen by the user for a role, else a reasonable guess. */
@@ -199,7 +206,8 @@ export function useLibrary(): Library {
       db.folders.toArray(), db.items.toArray(), db.releases.toArray(), db.masters.toArray(), db.prices.toArray(),
       db.local.toArray(), db.meta.get('fields'), db.meta.get('currency'),
     ]);
-    return { folders, items, releases, masters, prices, locals, fields: (fieldsRow?.value ?? []) as DiscogsCustomField[], currency: (currencyRow?.value as string) ?? 'USD' };
+    const lookups = await db.dateLookups.toArray();
+    return { folders, items, releases, masters, prices, locals, lookups, fields: (fieldsRow?.value ?? []) as DiscogsCustomField[], currency: (currencyRow?.value as string) ?? 'USD' };
   }, []);
   return useMemo(() => {
     if (!data) return { folders: [], records: [], byInstance: new Map(), byFolder: new Map(), fields: [], currency: 'USD', loaded: false };
@@ -207,6 +215,7 @@ export function useLibrary(): Library {
       ...buildLibrary(
         data.folders, data.items, new Map(data.releases.map((r) => [r.id, r.data])), new Map(data.masters.map((m) => [m.id, m])),
         new Map(data.prices.map((p) => [p.releaseId, p])), new Map(data.locals.map((l) => [l.releaseId, l])), data.fields, data.currency,
+        new Map(data.lookups.map((l) => [l.releaseId, l])),
       ),
       loaded: true,
     };

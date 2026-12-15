@@ -1,3 +1,4 @@
+import { resolveOriginalDate } from './anniversary';
 import { describe, expect, it } from 'vitest';
 import { resolveExternalDate, wikidataTimeToDate } from './dateResolve';
 
@@ -55,5 +56,24 @@ describe('wikidataTimeToDate', () => {
     expect(wikidataTimeToDate('+1959-08-00T00:00:00Z', 10)).toBeNull();
     expect(wikidataTimeToDate('+1959-00-00T00:00:00Z', 9)).toBeNull();
     expect(wikidataTimeToDate('+1959-01-01T00:00:00Z', 9)).toBeNull();
+  });
+});
+
+describe('original date with an outside source', () => {
+  const ext = (date: string, discogsYear: number, needsReview = false) => ({ date, source: 'musicbrainz' as const, discogsYear, needsReview });
+
+  it('fills in a Discogs year-only date', () => {
+    expect(resolveOriginalDate({ masterYear: 1959, external: ext('1959-08-17', 1959) }))
+      .toEqual({ date: { year: 1959, month: 8, day: 17 }, source: 'musicbrainz', needsReview: false });
+  });
+  it('carries the review flag for a one-year-off date', () => {
+    expect(resolveOriginalDate({ masterYear: 1959, external: ext('1960-01-04', 1959, true) })?.needsReview).toBe(true);
+  });
+  it('never overrides a manual date or a full Discogs date', () => {
+    expect(resolveOriginalDate({ manualDate: '1959-03-02', masterYear: 1959, external: ext('1959-08-17', 1959) })?.source).toBe('manual');
+    expect(resolveOriginalDate({ masterYear: 1959, masterMainReleased: '1959-08-17', external: ext('1959-09-01', 1959) })?.source).toBe('master-main');
+  });
+  it('ignores a lookup made against a different Discogs year', () => {
+    expect(resolveOriginalDate({ masterYear: 1958, external: ext('1959-08-17', 1959) })).toEqual({ date: { year: 1958 }, source: 'master' });
   });
 });

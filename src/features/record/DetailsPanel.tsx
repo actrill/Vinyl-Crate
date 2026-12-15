@@ -10,6 +10,7 @@ import { stripDisambiguation } from '../../lib/sortName';
 import { useApp } from '../../state/store';
 import { TrackPlayButton } from '../previews/PreviewUI';
 import { isGatefold } from '../../lib/gatefold';
+import { confirmLookup } from '../dates/lookups';
 import { PricesTable } from './PricesTable';
 
 const SOURCE_TEXT: Record<string, string> = {
@@ -18,6 +19,8 @@ const SOURCE_TEXT: Record<string, string> = {
   master: 'Year of the original release on Discogs',
   release: 'From this release on Discogs',
   'release-year': 'Year of this release on Discogs',
+  musicbrainz: 'From MusicBrainz (Discogs only had the year)',
+  wikidata: 'From Wikidata (Discogs only had the year)',
 };
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -109,6 +112,9 @@ export function DetailsPanel({ r }: { r: RecordView; lib: Library }) {
               {r.original ? formatPartialDate(r.original.date) : 'Unknown'}
               {age !== null && age > 0 && <span className={isMilestone(age) ? 'milestone-tag' : undefined}> · {age} years{isMilestone(age) ? ', a milestone this year' : ''}</span>}
               {r.original && <span className="liner-note block">{SOURCE_TEXT[r.original.source]}</span>}
+              {r.original?.needsReview && (
+                <span className="liner-note block">One year off from Discogs, so it may be wrong. <button className="liner-btn" onClick={() => void confirmLookup(r.releaseId)}>It’s right</button></span>
+              )}
               <DateEditor r={r} />
             </dd>
           </div>

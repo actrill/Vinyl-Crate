@@ -118,6 +118,13 @@ export function SettingsScreen({ lib }: { lib: Library }) {
       </div>
       {notice && <p className="small notice" role="status">{notice}</p>}
 
+      <h2 className="section-title">Release dates</h2>
+      <div className="card">
+        <button className="list-button setting-row" onClick={() => navigate({ name: 'dates' })}>
+          <span className="grow"><p>Dates needing attention</p><p className="small muted">{lib.records.filter((r) => r.original?.needsReview).length || 'No'} dates to check · records without an exact date</p></span><ChevronRight size={20} aria-hidden />
+        </button>
+      </div>
+
       <h2 className="section-title">Shelf</h2>
       <div className="card">
         <button className="list-button setting-row" onClick={() => navigate({ name: 'sortNames' })}>

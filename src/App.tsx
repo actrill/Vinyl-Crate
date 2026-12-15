@@ -5,6 +5,9 @@ import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
 import { useLibrary } from './db/records';
 import { AnniversariesScreen } from './features/anniversaries/AnniversariesScreen';
 import { onNotificationTap, rescheduleAnniversaries } from './features/anniversaries/notifications';
+import { runDateLookups } from './features/dates/lookups';
+import { DatesReview } from './features/settings/DatesReview';
+import { isMockUser } from './api/mock/transport';
 import { LibraryScreen } from './features/library/LibraryScreen';
 import { SearchScreen } from './features/search/SearchScreen';
 import { SettingsScreen } from './features/settings/SettingsScreen';
@@ -97,7 +100,20 @@ function Shell() {
     const t = setTimeout(() => { void rescheduleAnniversaries(latest.current, reminders).catch(() => undefined); }, 1500);
     return () => clearTimeout(t);
   }, [signature, reminders, lib.loaded]);
-  useEffect(() => onSyncFinished(() => { void rescheduleAnniversaries(latest.current, useApp.getState().settings.reminders).catch(() => undefined); }), []);
+  useEffect(() => onSyncFinished(() => {
+    void rescheduleAnniversaries(latest.current, useApp.getState().settings.reminders).catch(() => undefined);
+    // Fill in missing dates once the records are fresh. Notifications follow
+    // automatically: the signature above changes when a date does.
+    void runDateLookups(latest.current, isMockUser(useApp.getState().settings.username ?? ''));
+  }), []);
+  // Also on launch, for records a previous session didn't get to.
+  const lookedUp = useRef(false);
+  useEffect(() => {
+    if (!lib.loaded || lookedUp.current || !lib.records.length) return;
+    lookedUp.current = true;
+    const t = setTimeout(() => void runDateLookups(latest.current, isMockUser(useApp.getState().settings.username ?? '')), 8000);
+    return () => clearTimeout(t);
+  }, [lib.loaded, lib.records.length]);
 
   const isRecord = route.name === 'record';
   const base = stack.filter((r) => r.name !== 'record').at(-1) ?? stack[0]!;
@@ -130,6 +146,7 @@ function renderBase(route: ReturnType<typeof currentRoute>, lib: ReturnType<type
     case 'anniversaries': return <AnniversariesScreen lib={lib} />;
     case 'sortNames': return <SortNameEditor lib={lib} />;
     case 'moods': return <MoodEditor lib={lib} />;
+    case 'dates': return <DatesReview lib={lib} />;
     default: return <LibraryScreen lib={lib} covered={covered} />;
   }
 }

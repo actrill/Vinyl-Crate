@@ -13,7 +13,8 @@ export type Route =
   | { name: 'record'; instanceId: number; from?: 'grid' | 'shelf' | 'search' | 'other' }
   | { name: 'anniversaries' }
   | { name: 'sortNames' }
-  | { name: 'moods' };
+  | { name: 'moods' }
+  | { name: 'dates' };
 
 export type Tab = 'library' | 'search' | 'settings';
 

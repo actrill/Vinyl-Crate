@@ -101,13 +101,13 @@
 .preview-card-title { flex: 1 1 60%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .preview-tag { font-size: 0.75rem; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--accent) 30%, transparent); }
 .deck-controls { flex-direction: column; gap: 8px; }
-.deck-hint { margin: 0; color: var(--ink-2); font-size: 0.9rem; text-align: center; }
+.deck-hint { margin: 0; color: var(--text-2); font-size: 0.9rem; text-align: center; }
 .now-playing { display: flex; gap: 12px; align-items: center; width: min(100%, 480px); padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--bg-raised) 88%, transparent); backdrop-filter: blur(8px); }
 .np-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .np-title { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .np-pos { color: var(--accent); font-variant-numeric: tabular-nums; }
-.np-sub { font-size: 0.85rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.np-note { font-size: 0.75rem; color: var(--ink-2); }
+.np-sub { font-size: 0.85rem; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.np-note { font-size: 0.75rem; color: var(--text-2); }
 .np-actions { display: flex; gap: 8px; align-items: center; }
 .btn.small { padding: 6px 10px; font-size: 0.85rem; min-height: 36px; }
 .spin { animation: spin 1s linear infinite; }

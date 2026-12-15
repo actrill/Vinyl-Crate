@@ -5,7 +5,7 @@ import react from '@vitejs/plugin-react';
 // dev-server proxies. That avoids browser CORS limits and lets us send the
 // User-Agent header Discogs requires (browsers refuse to set it themselves).
 // On the phone, requests go through CapacitorHttp instead and these are unused.
-const UA = 'Crate/1.0 (personal vinyl collection viewer; dev server)';
+const UA = 'CrateVinylApp/1.1 ( https://github.com/actrill/Vinyl-Crate ) dev-server';
 
 import pkg from './package.json' with { type: 'json' };
 
