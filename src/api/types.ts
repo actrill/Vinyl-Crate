@@ -210,3 +210,34 @@ export interface DiscogsMarketplaceStats {
 export interface DiscogsErrorBody {
   message?: string;
 }
+
+/** GET /database/search. Fields as documented for Discogs search results. */
+export interface DiscogsSearchResult {
+  id: number;
+  type: 'release' | 'master' | 'artist' | 'label';
+  master_id?: number | null;
+  title: string;
+  thumb?: string;
+  cover_image?: string;
+  year?: string;
+  label?: string[];
+  catno?: string;
+  format?: string[];
+  country?: string;
+  uri?: string;
+  resource_url?: string;
+}
+
+export interface DiscogsSearchPage {
+  pagination: { page: number; pages: number; per_page: number; items: number };
+  results: DiscogsSearchResult[];
+}
+
+export interface DiscogsSearchParams {
+  q?: string;
+  type: 'release' | 'master' | 'artist';
+  format?: string;
+  year?: string;
+  label?: string;
+  artist?: string;
+}

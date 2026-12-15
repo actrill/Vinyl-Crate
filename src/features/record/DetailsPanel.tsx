@@ -115,7 +115,7 @@ export function DetailsPanel({ r }: { r: RecordView; lib: Library }) {
               {r.original?.needsReview && (
                 <span className="liner-note block">One year off from Discogs, so it may be wrong. <button className="liner-btn" onClick={() => void confirmLookup(r.releaseId)}>It’s right</button></span>
               )}
-              <DateEditor r={r} />
+              {!r.browse && <DateEditor r={r} />}
             </dd>
           </div>
           <div><dt>This pressing</dt><dd>{r.pressingYear ?? '—'}{rel?.released_formatted && rel.released_formatted !== String(r.pressingYear) ? ` (${rel.released_formatted})` : ''}</dd></div>
@@ -125,7 +125,7 @@ export function DetailsPanel({ r }: { r: RecordView; lib: Library }) {
         </dl>
       </Section>
 
-      <Section title="My copy">
+      {!r.browse && <Section title="My copy">
         <dl className="facts">
           <div><dt>Media</dt><dd>{r.media ?? 'Not graded'}</dd></div>
           <div><dt>Sleeve</dt><dd>{r.sleeve ?? 'Not graded'}</dd></div>
@@ -134,7 +134,7 @@ export function DetailsPanel({ r }: { r: RecordView; lib: Library }) {
           <div><dt>My rating</dt><dd aria-label={r.rating ? `${r.rating} out of 5` : 'Not rated'}>{r.rating ? '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating) : 'Not rated'}</dd></div>
         </dl>
         {r.notes && <p className="liner-notes-text">{r.notes}</p>}
-      </Section>
+      </Section>}
 
       <Section title="Prices"><PricesTable r={r} /></Section>
 

@@ -8,6 +8,8 @@ import { DEFAULT_REMINDERS, type Reminders, type Settings, type Theme } from './
 
 export type Route =
   | { name: 'library' }
+  | { name: 'browse' }
+  | { name: 'release'; releaseId: number }
   | { name: 'search'; query?: string }
   | { name: 'settings' }
   | { name: 'record'; instanceId: number; from?: 'grid' | 'shelf' | 'search' | 'other' }
@@ -16,7 +18,7 @@ export type Route =
   | { name: 'moods' }
   | { name: 'dates' };
 
-export type Tab = 'library' | 'search' | 'settings';
+export type Tab = 'library' | 'browse' | 'search' | 'settings';
 
 interface AppState {
   ready: boolean;
@@ -81,7 +83,7 @@ export const useApp = create<AppState>((set, get) => ({
     return true;
   },
   setTab(t) {
-    const route: Route = t === 'library' ? { name: 'library' } : t === 'search' ? { name: 'search' } : { name: 'settings' };
+    const route: Route = { name: t };
     set({ stack: [route] });
   },
   setFolder(id) { set({ selectedFolder: id }); },

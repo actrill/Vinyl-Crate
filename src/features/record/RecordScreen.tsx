@@ -1,7 +1,7 @@
 import { motion } from 'framer-motion';
 import { ArrowLeft, BookOpen, Disc3, Images, RefreshCw, RotateCcw, RotateCw, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Library } from '../../db/records';
+import type { Library, RecordView } from '../../db/records';
 import { accessibleAccent, BRASS, extractDominantColor } from '../../lib/color';
 import { cachedImage } from '../../lib/imageCache';
 import { useBackHandler, useReducedMotion } from '../../state/hooks';
@@ -19,8 +19,8 @@ import './record.css';
 
 const LINER_BG = '#ECE5D5';
 
-export default function RecordScreen({ instanceId, lib }: { instanceId: number; lib: Library }) {
-  const r = lib.byInstance.get(instanceId);
+export default function RecordScreen({ instanceId, lib, view }: { instanceId: number; lib: Library; view?: RecordView }) {
+  const r = view ?? lib.byInstance.get(instanceId);
   const back = useApp((s) => s.back);
   const theme = useApp((s) => s.settings.theme);
   const reduced = useReducedMotion();
@@ -123,9 +123,11 @@ export default function RecordScreen({ instanceId, lib }: { instanceId: number; 
       <header className="record-top">
         <button className="icon-btn raised" onClick={back} aria-label="Back"><ArrowLeft size={22} aria-hidden /></button>
         <div className="grow" />
-        <button className="icon-btn raised" onClick={() => setAssignOpen(true)} aria-label="Assign images: choose front, back and label images">
-          <Images size={22} aria-hidden />
-        </button>
+        {!r.browse && (
+          <button className="icon-btn raised" onClick={() => setAssignOpen(true)} aria-label="Assign images: choose front, back and label images">
+            <Images size={22} aria-hidden />
+          </button>
+        )}
       </header>
 
       <div className="stage-area" ref={area}>

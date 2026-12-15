@@ -36,6 +36,8 @@ export interface RecordView {
   price?: PriceRow;
   local?: LocalRow;
   shelf: ShelfPosition;
+  /** Opened from Browse: not in your collection (no shelf, condition or notes). */
+  browse?: boolean;
 }
 
 export interface Library {
@@ -220,6 +222,31 @@ export function useLibrary(): Library {
       loaded: true,
     };
   }, [data]);
+}
+
+/**
+ * A record screen for a release found in Browse. It reuses everything the
+ * collection view shows except your copy: there is no shelf slot, condition,
+ * rating or image tagging.
+ */
+export function browseView(rel: DiscogsRelease, masterYear: number | null, masterMainReleased: string | null): RecordView {
+  const formats = rel.formats ?? [];
+  const label = rel.labels?.[0];
+  return {
+    instanceId: -rel.id, releaseId: rel.id, folderId: -1, folderName: '',
+    title: rel.title, artist: formatArtists(rel.artists ?? []),
+    sortName: '', defaultSortName: '', sortNameIsCustom: false,
+    pressingYear: rel.year || null,
+    original: resolveOriginalDate({ releaseReleased: rel.released, releaseYear: rel.year || null, masterYear, masterMainReleased }),
+    label: label?.name.replace(/\s+\(\d+\)$/, '') ?? '', catno: label?.catno ?? '',
+    formatSummary: [...new Set(formats.flatMap((f) => [...(f.descriptions ?? []), ...(f.text ? [f.text] : [])]))].join(', '),
+    genres: rel.genres ?? [], styles: rel.styles ?? [],
+    coverUrl: guessImage(rel.images ?? [], 'front')?.uri ?? '',
+    otherFields: [], rating: 0, dateAdded: '',
+    release: rel,
+    shelf: { folderId: -1, slot: 0, of: 0 },
+    browse: true,
+  };
 }
 
 export function shelfSentence(r: Pick<RecordView, 'folderName' | 'shelf'>): string {

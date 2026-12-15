@@ -7,6 +7,8 @@ import { AnniversariesScreen } from './features/anniversaries/AnniversariesScree
 import { onNotificationTap, rescheduleAnniversaries } from './features/anniversaries/notifications';
 import { runDateLookups } from './features/dates/lookups';
 import { DatesReview } from './features/settings/DatesReview';
+import { BrowseScreen } from './features/browse/BrowseScreen';
+import { evictBrowseCache } from './features/browse/cache';
 import { isMockUser } from './api/mock/transport';
 import { LibraryScreen } from './features/library/LibraryScreen';
 import { SearchScreen } from './features/search/SearchScreen';
@@ -25,6 +27,7 @@ import { BottomNav } from './ui/BottomNav';
 
 // The record screen pulls in three.js; load it on first use.
 const RecordScreen = lazy(() => import('./features/record/RecordScreen'));
+const BrowseRecord = lazy(() => import('./features/browse/BrowseRecord'));
 
 export function App() {
   const ready = useApp((s) => s.ready);
@@ -39,6 +42,7 @@ export function App() {
       const s = await loadSettings();
       useApp.getState().setReady(s);
       await afterLaunch();
+      void evictBrowseCache().catch(() => undefined);
       // At most once a day; quiet if GitHub can't be reached.
       void checkForUpdate(s.githubToken, true);
     })();
@@ -86,7 +90,8 @@ function Shell() {
   const stack = useApp((s) => s.stack);
   const reminders = useApp((s) => s.settings.reminders);
   const lib = useLibrary();
-  const tab: Tab = stack[0]!.name === 'search' ? 'search' : stack[0]!.name === 'settings' ? 'settings' : 'library';
+  const first = stack[0]!.name;
+  const tab: Tab = first === 'search' || first === 'settings' || first === 'browse' ? first : 'library';
 
   // Keep scheduled anniversary notifications in step with dates, shelf slots and settings.
   const signature = useMemo(() => lib.records
@@ -115,8 +120,8 @@ function Shell() {
     return () => clearTimeout(t);
   }, [lib.loaded, lib.records.length]);
 
-  const isRecord = route.name === 'record';
-  const base = stack.filter((r) => r.name !== 'record').at(-1) ?? stack[0]!;
+  const isRecord = route.name === 'record' || route.name === 'release';
+  const base = stack.filter((r) => r.name !== 'record' && r.name !== 'release').at(-1) ?? stack[0]!;
 
   return (
     <LayoutGroup>
@@ -128,9 +133,14 @@ function Shell() {
         {!isRecord && <BottomNav active={tab} />}
         {!isRecord && <UpdateBanner />}
         <AnimatePresence>
-          {isRecord && (
+          {route.name === 'record' && (
             <Suspense fallback={null}>
               <RecordScreen key={route.instanceId} instanceId={route.instanceId} lib={lib} />
+            </Suspense>
+          )}
+          {route.name === 'release' && (
+            <Suspense fallback={null}>
+              <BrowseRecord key={`r${route.releaseId}`} releaseId={route.releaseId} lib={lib} />
             </Suspense>
           )}
         </AnimatePresence>
@@ -147,6 +157,7 @@ function renderBase(route: ReturnType<typeof currentRoute>, lib: ReturnType<type
     case 'sortNames': return <SortNameEditor lib={lib} />;
     case 'moods': return <MoodEditor lib={lib} />;
     case 'dates': return <DatesReview lib={lib} />;
+    case 'browse': return <BrowseScreen lib={lib} />;
     default: return <LibraryScreen lib={lib} covered={covered} />;
   }
 }

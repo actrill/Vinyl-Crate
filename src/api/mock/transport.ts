@@ -1,6 +1,6 @@
 import type { HttpResponse, Transport } from '../transport';
 import type {
-  DiscogsArtistRef, DiscogsCollectionItem, DiscogsImage, DiscogsRelease, DiscogsTrack, DiscogsVideo,
+  DiscogsArtistRef, DiscogsCollectionItem, DiscogsImage, DiscogsRelease, DiscogsSearchPage, DiscogsSearchResult, DiscogsTrack, DiscogsVideo,
 } from '../types';
 import { MOCK_FIELDS, MOCK_FOLDERS, MOCK_RECORDS, type MockRecord } from './data';
 import { drawMockImage } from './images';
@@ -124,6 +124,40 @@ function release(r: MockRecord): DiscogsRelease {
   };
 }
 
+/** Demo database search: the demo records, their original pressings (not owned) and masters. */
+function mockSearch(sp: URLSearchParams): DiscogsSearchPage {
+  const type = sp.get('type') ?? 'release';
+  const q = (sp.get('q') ?? '').toLowerCase().trim();
+  const year = sp.get('year'), label = (sp.get('label') ?? '').toLowerCase(), artistQ = (sp.get('artist') ?? '').toLowerCase();
+  const artistOf = (r: MockRecord) => r.artists.map(([n, j]) => `${n}${j ? ` ${j} ` : ''}`).join('').trim();
+  const match = (r: MockRecord) => (!q || `${artistOf(r)} ${r.title} ${r.label}`.toLowerCase().includes(q))
+    && (!label || r.label.toLowerCase().includes(label)) && (!artistQ || artistOf(r).toLowerCase().includes(artistQ));
+  const recs = MOCK_RECORDS.filter(match);
+  let results: DiscogsSearchResult[];
+  if (type === 'artist') {
+    const names = [...new Set(recs.flatMap((r) => r.artists.map(([n]) => n)))];
+    results = names.map((n, i) => ({ id: 90000 + i, type: 'artist', title: n, thumb: '', cover_image: '' }));
+  } else if (type === 'master') {
+    results = recs.filter((r) => r.master).map((r) => ({
+      id: r.master!.id, type: 'master', master_id: r.master!.id, title: `${artistOf(r)} - ${r.title}`, year: String(r.master!.year),
+      thumb: `mock://img/${r.id}/front`, cover_image: `mock://img/${r.id}/front`, label: [r.label], catno: r.catno, format: ['Vinyl', 'LP'],
+    }));
+  } else {
+    results = recs.flatMap((r) => {
+      const own: DiscogsSearchResult = {
+        id: r.id, type: 'release', master_id: r.master?.id ?? null, title: `${artistOf(r)} - ${r.title}`, year: String(r.year),
+        thumb: `mock://img/${r.id}/front`, cover_image: `mock://img/${r.id}/front`, label: [r.label], catno: r.catno, format: ['Vinyl', ...r.formats], country: r.country,
+      };
+      // Another pressing of the same album that isn't in the demo collection.
+      const other: DiscogsSearchResult[] = r.master ? [{ ...own, id: r.master.id + 200000, year: String(r.master.year), catno: `${r.catno}-OG` }] : [];
+      return [own, ...other];
+    });
+  }
+  if (year) results = results.filter((x) => x.year === year);
+  const per = Number(sp.get('per_page') ?? 50), page = Number(sp.get('page') ?? 1);
+  return { pagination: { page, pages: Math.max(1, Math.ceil(results.length / per)), per_page: per, items: results.length }, results: results.slice((page - 1) * per, page * per) };
+}
+
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export const mockTransport: Transport = {
@@ -165,6 +199,7 @@ export const mockTransport: Transport = {
       return ok({ id: r.master.id, title: r.title, year: r.master.year, main_release: r.master.id + 200000,
         main_release_url: `https://api.discogs.com/releases/${r.master.id + 200000}`, uri: '' });
     }
+    if (p === '/database/search') return ok(mockSearch(u.searchParams));
     if ((m = p.match(/^\/marketplace\/price_suggestions\/(\d+)$/))) {
       const r = MOCK_RECORDS.find((x) => x.id === Number(m![1]));
       if (!r) return notFound();
