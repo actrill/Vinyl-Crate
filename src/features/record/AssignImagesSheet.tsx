@@ -26,7 +26,7 @@ export function AssignImagesSheet({ r, onClose }: { r: RecordView; onClose: () =
 
   return (
     <motion.div className="modal-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={onClose}>
-      <motion.div className="assign-sheet" role="dialog" aria-modal="true" aria-labelledby="assign-title"
+      <motion.div className="sheet assign-sheet" role="dialog" aria-modal="true" aria-labelledby="assign-title"
         initial={{ y: 40 }} animate={{ y: 0 }} onClick={(e) => e.stopPropagation()}>
         <header className="row">
           <h2 id="assign-title" className="grow">Assign images</h2>

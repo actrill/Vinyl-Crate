@@ -11,7 +11,10 @@ import { SettingsScreen } from './features/settings/SettingsScreen';
 import { SortNameEditor } from './features/settings/SortNameEditor';
 import { SetupScreen } from './features/setup/SetupScreen';
 import { handleBack, onSyncFinished, syncIfStale, useReducedMotion } from './state/hooks';
+import { importLegacyLocalData } from './state/legacy';
 import { loadSettings } from './state/settings';
+import { afterLaunch, checkForUpdate } from './features/updates/updater';
+import { UpdateBanner } from './features/updates/UpdateUI';
 import { currentRoute, useApp, type Tab } from './state/store';
 import { AUTO_SYNC_AFTER_MS } from './sync/sync';
 import { BottomNav } from './ui/BottomNav';
@@ -25,7 +28,17 @@ export function App() {
   const theme = useApp((s) => s.settings.theme);
   const reduced = useReducedMotion();
 
-  useEffect(() => { void loadSettings().then((s) => useApp.getState().setReady(s)); }, []);
+  useEffect(() => {
+    void (async () => {
+      // First launch after the 1.0 → 1.1 origin move: bring over on-device edits before showing anything.
+      await importLegacyLocalData();
+      const s = await loadSettings();
+      useApp.getState().setReady(s);
+      await afterLaunch();
+      // At most once a day; quiet if GitHub can't be reached.
+      void checkForUpdate(s.githubToken, true);
+    })();
+  }, []);
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
@@ -96,6 +109,7 @@ function Shell() {
           {renderBase(base, lib, isRecord)}
         </div>
         {!isRecord && <BottomNav active={tab} />}
+        {!isRecord && <UpdateBanner />}
         <AnimatePresence>
           {isRecord && (
             <Suspense fallback={null}>

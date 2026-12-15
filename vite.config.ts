@@ -7,8 +7,11 @@ import react from '@vitejs/plugin-react';
 // On the phone, requests go through CapacitorHttp instead and these are unused.
 const UA = 'Crate/1.0 (personal vinyl collection viewer; dev server)';
 
+import pkg from './package.json' with { type: 'json' };
+
 export default defineConfig({
   plugins: [react()],
+  define: { 'import.meta.env.VITE_APP_VERSION': JSON.stringify(`${pkg.version}-dev`) },
   base: './',
   server: {
     proxy: {
@@ -18,6 +21,11 @@ export default defineConfig({
         rewrite: (p) => p.replace(/^\/discogs-api/, ''),
         headers: { 'User-Agent': UA },
       },
+      // Other services used by previews, dates and updates (see src/api/http.ts).
+      ...Object.fromEntries(['api.github.com', 'musicbrainz.org', 'www.wikidata.org', 'itunes.apple.com', 'www.googleapis.com'].map((host) => [
+        `/ext/${host}`,
+        { target: `https://${host}`, changeOrigin: true, rewrite: (p: string) => p.replace(`/ext/${host}`, ''), headers: { 'User-Agent': UA } },
+      ])),
       '/discogs-img': {
         target: 'https://i.discogs.com',
         changeOrigin: true,

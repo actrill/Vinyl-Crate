@@ -37,6 +37,7 @@ interface AppState {
   setReminders(r: Reminders): void;
   setView(v: 'grid' | 'shelf'): void;
   setAccent(a: string | null): void;
+  patchSettings(p: Partial<Settings>): void;
 }
 
 export function makeClient(username: string, token: string): DiscogsClient {
@@ -48,7 +49,7 @@ export function makeClient(username: string, token: string): DiscogsClient {
 
 export const useApp = create<AppState>((set, get) => ({
   ready: false,
-  settings: { username: null, token: null, theme: 'dark', reminders: DEFAULT_REMINDERS, view: 'grid' },
+  settings: { username: null, token: null, theme: 'dark', reminders: DEFAULT_REMINDERS, view: 'grid', githubToken: null, youtubeKey: null, snippet: 60 },
   client: null,
   sync: { phase: 'idle', done: 0, total: 0 },
   stack: [{ name: 'library' }],
@@ -86,6 +87,7 @@ export const useApp = create<AppState>((set, get) => ({
   setReminders(reminders) { set((s) => ({ settings: { ...s.settings, reminders } })); },
   setView(view) { set((s) => ({ settings: { ...s.settings, view } })); },
   setAccent(accent) { set({ accent }); },
+  patchSettings(p) { set((s) => ({ settings: { ...s.settings, ...p } })); },
 }));
 
 export const currentRoute = (s: { stack: Route[] }) => s.stack[s.stack.length - 1]!;

@@ -6,7 +6,11 @@ import type { Library } from '../../db/records';
 import { clearImageCache, imageCacheSize } from '../../lib/imageCache';
 import { relativeTime } from '../../lib/format';
 import { syncNow } from '../../state/hooks';
-import { clearCredentials, saveReminders, saveTheme, type Reminders } from '../../state/settings';
+import { clearCredentials, saveReminders, saveSecret, saveTheme, type Reminders } from '../../state/settings';
+import { RELEASES_URL } from '../../config/app';
+import { checkForUpdate, downloadAndInstall, useUpdates } from '../updates/updater';
+import { InstallPermissionSheet, UpdateProgress } from '../updates/UpdateUI';
+import { SecretField } from './SecretField';
 import { useApp } from '../../state/store';
 import { ensureNotificationPermission } from '../anniversaries/notifications';
 import './settings.css';
@@ -141,7 +145,43 @@ export function SettingsScreen({ lib }: { lib: Library }) {
         <button className="btn" onClick={() => void clearImageCache().then(() => setNotice('Image cache cleared. Covers will download again as you browse.'))}>Clear image cache</button>
       </div>
 
+      <AppUpdates />
+
       <p className="small muted about">Crate reads your collection from Discogs and never changes it. Data provided by Discogs.</p>
     </div>
+  );
+}
+
+function AppUpdates() {
+  const token = useApp((s) => s.settings.githubToken);
+  const { current, release, phase } = useUpdates();
+  const newer = phase.name === 'available' || ['downloading', 'installing', 'waiting-for-android', 'needs-permission'].includes(phase.name);
+  return (
+    <>
+      <h2 className="section-title">App updates</h2>
+      <div className="card stack">
+        <div>
+          <p>Crate {current ?? '…'}</p>
+          <p className="small muted">
+            {phase.name === 'checking' ? 'Checking GitHub…'
+              : newer && release ? `Version ${release.version} is available`
+              : phase.name === 'up-to-date' ? 'You have the latest version'
+              : 'Checks GitHub for a new version once a day'}
+          </p>
+        </div>
+        <UpdateProgress phase={phase} />
+        {newer && phase.name === 'available'
+          ? <button className="btn primary" onClick={() => void downloadAndInstall(token)}>Update to {release?.version}</button>
+          : <button className="btn" disabled={phase.name === 'checking' || phase.name === 'downloading'} onClick={() => void checkForUpdate(token)}>Check for updates</button>}
+        <SecretField
+          id="github-token" label="GitHub token (optional)" value={token} placeholder="github_pat_…"
+          hint={<>Only needed if the Crate repository is private. Use a fine-grained token with read-only “Contents” access to that one repository. Stored on this phone only. Steps are in the README. Releases: <a href={RELEASES_URL} target="_blank" rel="noopener">GitHub</a>.</>}
+          onSave={async (v) => { await saveSecret('githubToken', v); useApp.getState().patchSettings({ githubToken: v }); }}
+        />
+      </div>
+      {phase.name === 'needs-permission' && (
+        <InstallPermissionSheet onClose={() => useUpdates.getState().set({ phase: { name: 'available' } })} onAllowed={() => void downloadAndInstall(token)} />
+      )}
+    </>
   );
 }
