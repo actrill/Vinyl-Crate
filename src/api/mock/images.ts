@@ -32,12 +32,27 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
   return y;
 }
 
-export async function drawMockImage(r: MockRecord, kind: 'front' | 'back' | 'labelA' | 'labelB'): Promise<Blob> {
+export async function drawMockImage(r: MockRecord, kind: 'front' | 'back' | 'labelA' | 'labelB' | 'spread'): Promise<Blob> {
   await Promise.all([document.fonts.load('600 64px Jost'), document.fonts.load('400 20px "Source Serif 4"')]).catch(() => undefined);
   const [bg, accent, light] = PALETTES[r.id % PALETTES.length]!;
   const rand = rng(r.id);
   const artist = r.artists.map(([n, j]) => `${n}${j ? ` ${j} ` : ''}`).join('').trim();
-  const [c, ctx] = makeCanvas(1000);
+  let [c, ctx] = makeCanvas(1000);
+
+  if (kind === 'spread') {
+    // An opened gatefold: liner essay on the left, a session photo on the right.
+    c = document.createElement('canvas'); c.width = 2000; c.height = 1000; ctx = c.getContext('2d')!;
+    ctx.fillStyle = '#f1ead9'; ctx.fillRect(0, 0, 1000, 1000);
+    ctx.fillStyle = '#1e1c19'; ctx.font = '600 56px Jost, sans-serif'; ctx.fillText('About this session', 70, 130);
+    ctx.fillStyle = '#5b554b';
+    for (let line = 0; line < 34; line++) ctx.fillRect(70, 200 + line * 22, line % 8 === 7 ? 380 : 860 - rand() * 40, 8);
+    ctx.fillStyle = bg; ctx.fillRect(1000, 0, 1000, 1000);
+    ctx.fillStyle = accent; ctx.globalAlpha = 0.85;
+    for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(1200 + rand() * 600, 250 + rand() * 500, 60 + rand() * 120, 0, Math.PI * 2); ctx.fill(); }
+    ctx.globalAlpha = 1; ctx.fillStyle = light; ctx.font = '600 64px Jost, sans-serif'; ctx.fillText(artist, 1070, 920);
+    ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(994, 0, 12, 1000);
+    return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('toBlob failed'))), 'image/jpeg', 0.88));
+  }
 
   if (kind === 'front') {
     ctx.fillStyle = bg; ctx.fillRect(0, 0, 1000, 1000);

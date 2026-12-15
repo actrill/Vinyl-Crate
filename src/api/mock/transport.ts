@@ -25,9 +25,12 @@ const notFound = (): HttpResponse => ({ status: 404, headers: {}, data: { messag
 const artistRefs = (r: MockRecord): DiscogsArtistRef[] =>
   r.artists.map(([name, join], i) => ({ id: 5000 + i, name, anv: '', join: join ?? '', role: '', tracks: '' }));
 
+/** Every fourth demo record is a gatefold with a photo of the opened sleeve. */
+export function mockGatefold(r: MockRecord): boolean { return r.id % 4 === 0 && r.images >= 2; }
+
 function images(r: MockRecord): DiscogsImage[] {
   const kinds = ['front', 'back', 'labelA', 'labelB'].slice(0, r.images);
-  return kinds.map((k, i) => ({
+  const list = kinds.map((k, i) => ({
     type: i === 0 ? 'primary' : 'secondary',
     uri: `mock://img/${r.id}/${k}`,
     uri150: `mock://img/${r.id}/${k}`,
@@ -35,6 +38,11 @@ function images(r: MockRecord): DiscogsImage[] {
     width: 1000,
     height: 1000,
   }));
+  if (mockGatefold(r)) {
+    const u = `mock://img/${r.id}/spread`;
+    list.push({ type: 'secondary', uri: u, uri150: u, resource_url: u, width: 2000, height: 1000 });
+  }
+  return list;
 }
 
 function tracks(r: MockRecord): DiscogsTrack[] {
@@ -51,7 +59,7 @@ function basic(r: MockRecord) {
     year: r.year,
     thumb: `mock://img/${r.id}/front`,
     cover_image: `mock://img/${r.id}/front`,
-    formats: [{ name: 'Vinyl', qty: '1', descriptions: r.formats }],
+    formats: [{ name: 'Vinyl', qty: '1', descriptions: r.formats, ...(mockGatefold(r) ? { text: 'Gatefold' } : {}) }],
     labels: [{ id: 1, name: r.label, catno: r.catno }],
     artists: artistRefs(r),
     genres: r.genres,
@@ -93,7 +101,7 @@ function release(r: MockRecord): DiscogsRelease {
       { id: 2, name: 'Sample Pressing Plant', catno: '', entity_type_name: 'Pressed By' },
       { id: 3, name: 'Sample Mastering Studio', catno: '', entity_type_name: 'Lacquer Cut At' },
     ],
-    formats: [{ name: 'Vinyl', qty: '1', descriptions: r.formats }],
+    formats: [{ name: 'Vinyl', qty: '1', descriptions: r.formats, ...(mockGatefold(r) ? { text: 'Gatefold' } : {}) }],
     country: r.country,
     genres: r.genres,
     styles: r.styles,
@@ -174,7 +182,7 @@ export const mockTransport: Transport = {
     if (!m) throw new Error('Unknown mock image');
     const r = MOCK_RECORDS.find((x) => x.id === Number(m[1]));
     if (!r) throw new Error('Unknown mock image');
-    return drawMockImage(r, m[2] as 'front' | 'back' | 'labelA' | 'labelB');
+    return drawMockImage(r, m[2] as 'front' | 'back' | 'labelA' | 'labelB' | 'spread');
   },
 };
 

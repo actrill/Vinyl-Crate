@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { ArrowLeft, Disc3, Images, RefreshCw, RotateCcw, RotateCw, Undo2 } from 'lucide-react';
+import { ArrowLeft, BookOpen, Disc3, Images, RefreshCw, RotateCcw, RotateCw, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Library } from '../../db/records';
 import { accessibleAccent, BRASS, extractDominantColor } from '../../lib/color';
@@ -29,6 +29,7 @@ export default function RecordScreen({ instanceId, lib }: { instanceId: number; 
   const [stage, setStage] = useState<Stage>('jacket');
   const [discSide, setDiscSide] = useState<'A' | 'B'>('A');
   const [assignOpen, setAssignOpen] = useState(false);
+  const [gateOpen, setGateOpen] = useState(false);
   const controls = useRef<InspectorControls | null>(null);
   const area = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
@@ -43,7 +44,7 @@ export default function RecordScreen({ instanceId, lib }: { instanceId: number; 
 
   // Only one preview, and only while this record is open.
   useEffect(() => () => stopPreview(), []);
-  useEffect(() => { if (now) setDeckOn(true); }, [now?.track.index]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (now) { setDeckOn(true); setGateOpen(false); } }, [now?.track.index]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Drive the turntable from playback.
   const tracks = playableTracks(r?.release?.tracklist);
@@ -87,6 +88,8 @@ export default function RecordScreen({ instanceId, lib }: { instanceId: number; 
   }, []);
 
   const tex = useRecordTextures(r, raw, disc);
+  // Only when the release is a gatefold AND an inside image exists.
+  const hasGate = !!(tex?.gateLeft || tex?.gateRight);
   useEffect(() => { if (!tex) setReady(false); }, [tex]);
   const onReady = useCallback(() => setReady(true), []);
   // The sheet would cover the video: pause YouTube rather than play it hidden.
@@ -126,7 +129,7 @@ export default function RecordScreen({ instanceId, lib }: { instanceId: number; 
       </header>
 
       <div className="stage-area" ref={area}>
-        {tex && <Inspector tex={tex} light={theme === 'light'} reduced={reduced} controlsRef={controls} deck={deck} onStage={(st) => { setStage(st); if (st === 'jacket') setDiscSide('A'); }} onReady={onReady} />}
+        {tex && <Inspector tex={tex} light={theme === 'light'} reduced={reduced} controlsRef={controls} deck={deck} onStage={(st) => { setStage(st); if (st === 'jacket') setDiscSide('A'); if (st === 'disc') setGateOpen(false); }} onReady={onReady} onGate={setGateOpen} />}
         {now && showCard && <div ref={cardRef} className="preview-card-wrap"><PreviewCard now={now} demo={isMockUser(username ?? "")} /></div>}
         {box && (
           <motion.div
@@ -141,7 +144,7 @@ export default function RecordScreen({ instanceId, lib }: { instanceId: number; 
             {thumb && <img src={thumb} alt="" />}
           </motion.div>
         )}
-        <p className="sr-only" aria-live="polite">{stage === 'disc' ? 'Record out of its sleeve. Drag in a circle to spin it.' : 'Record jacket. Drag to turn it over.'}</p>
+        <p className="sr-only" aria-live="polite">{stage === 'disc' ? 'Record out of its sleeve. Drag in a circle to spin it.' : gateOpen ? 'Gatefold open.' : hasGate ? 'Record jacket. Drag to turn it over, or drag the right edge of the cover to the left to open the gatefold.' : 'Record jacket. Drag to turn it over.'}</p>
       </div>
 
       {deckOn ? (
@@ -157,10 +160,15 @@ export default function RecordScreen({ instanceId, lib }: { instanceId: number; 
             <button className="icon-btn raised" onClick={() => controls.current?.turn(1)} aria-label="Turn right"><RotateCw size={20} aria-hidden /></button>
           </div>
         )}
-        <button className="btn" onClick={() => { if (stage === 'disc') setDiscSide((d) => (d === 'A' ? 'B' : 'A')); controls.current?.flip(); }}>
+        {hasGate && stage === 'jacket' && (
+          <button className="btn" aria-pressed={gateOpen} onClick={() => { controls.current?.setGatefold(!gateOpen); setGateOpen(!gateOpen); }}>
+            <BookOpen size={18} aria-hidden /> {gateOpen ? 'Close gatefold' : 'Open gatefold'}
+          </button>
+        )}
+        <button className="btn" onClick={() => { setGateOpen(false); if (stage === 'disc') setDiscSide((d) => (d === 'A' ? 'B' : 'A')); controls.current?.flip(); }}>
           <RefreshCw size={18} aria-hidden /> {stage === 'disc' ? `Flip to side ${discSide === 'A' ? 'B' : 'A'}` : 'Flip over'}
         </button>
-        <button className="btn primary" onClick={() => { setDiscSide('A'); controls.current?.toggleRecord(); }}>
+        <button className="btn primary" onClick={() => { setGateOpen(false); setDiscSide('A'); controls.current?.toggleRecord(); }}>
           {stage === 'disc' ? <><Undo2 size={18} aria-hidden /> Put back</> : <><Disc3 size={18} aria-hidden /> Take out record</>}
         </button>
       </div>

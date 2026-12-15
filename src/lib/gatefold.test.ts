@@ -1,3 +1,4 @@
+import { guessImage, isSpread } from '../db/records';
 import { describe, expect, it } from 'vitest';
 import { isGatefold } from './gatefold';
 
@@ -25,5 +26,28 @@ describe('isGatefold', () => {
     expect(isGatefold(fmt(['LP', 'Album', 'Mono']))).toBe(false);
     expect(isGatefold(undefined)).toBe(false);
     expect(isGatefold([{ name: 'Vinyl', qty: '2', descriptions: ['LP'] }, { name: 'All Media', qty: '1', text: 'Gatefold' }])).toBe(true);
+  });
+});
+
+describe('gatefold image guess', () => {
+  const sq = (type: string, n: number) => ({ type, width: 600, height: 600, n });
+  const wide = { type: 'secondary', width: 1200, height: 590, n: 9 };
+
+  it('treats a roughly 2:1 photo as the inside spread', () => {
+    expect(isSpread(wide)).toBe(true);
+    expect(isSpread({ width: 600, height: 600 })).toBe(false);
+    expect(isSpread({ width: 1500, height: 600 })).toBe(false); // 2.5:1 is something else
+    expect(isSpread({ width: 0, height: 0 })).toBe(false);
+  });
+
+  it('never guesses a spread as the back cover or a label', () => {
+    const imgs = [sq('primary', 0), wide, sq('secondary', 1), sq('secondary', 2)];
+    expect(guessImage(imgs, 'gatefoldSpread')).toBe(wide);
+    expect(guessImage(imgs, 'back')?.n).toBe(1);
+    expect(guessImage(imgs, 'labelA')?.n).toBe(2);
+  });
+
+  it('finds no spread when every image is square', () => {
+    expect(guessImage([sq('primary', 0), sq('secondary', 1)], 'gatefoldSpread')).toBeUndefined();
   });
 });

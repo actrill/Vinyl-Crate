@@ -9,6 +9,7 @@ import { formatAddedDate, formatArtists } from '../../lib/format';
 import { stripDisambiguation } from '../../lib/sortName';
 import { useApp } from '../../state/store';
 import { TrackPlayButton } from '../previews/PreviewUI';
+import { isGatefold } from '../../lib/gatefold';
 import { PricesTable } from './PricesTable';
 
 const SOURCE_TEXT: Record<string, string> = {
@@ -112,6 +113,7 @@ export function DetailsPanel({ r }: { r: RecordView; lib: Library }) {
             </dd>
           </div>
           <div><dt>This pressing</dt><dd>{r.pressingYear ?? '—'}{rel?.released_formatted && rel.released_formatted !== String(r.pressingYear) ? ` (${rel.released_formatted})` : ''}</dd></div>
+          {isGatefold(rel?.formats, rel?.notes) && <div><dt>Sleeve</dt><dd>Gatefold</dd></div>}
           {rel?.country && <div><dt>Country</dt><dd>{rel.country}</dd></div>}
           <div><dt>Format</dt><dd>{(rel?.formats ?? []).map((f) => [f.qty !== '1' ? `${f.qty} × ` : '', f.name, ...(f.descriptions?.length ? [`, ${f.descriptions.join(', ')}`] : []), f.text ? ` (${f.text})` : ''].join('')).join('; ') || r.formatSummary}</dd></div>
         </dl>

@@ -2,12 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import type { RecordView } from '../../db/records';
 import { imageForRole } from '../../db/records';
+import { isGatefold } from '../../lib/gatefold';
 import { cacheImage, cachedImage } from '../../lib/imageCache';
 import type { InspectorTextures } from '../inspector/Inspector';
 import { DISC } from '../inspector/geometry';
 import { playableTracks, trackBands } from '../../lib/groove';
 import {
-  cardboardBump, coverTexture, grooveTextures, labelTexture, loadBitmap, plainBackTexture,
+  cardboardBump, coverTexture, grooveTextures, insideTexture, labelTexture, loadBitmap, plainBackTexture,
 } from '../inspector/textures';
 
 async function localSrc(url: string | undefined): Promise<string | null> {
@@ -66,12 +67,24 @@ export function useRecordTextures(r: RecordView | undefined, baseColor: string |
       };
       if (!back) made.back = plainBackTexture('#E4DCCB', 8, r.releaseId);
       for (const b of [front, back, labelA, labelB]) b?.close();
+      // Gatefold inside, only for gatefold releases with an inside image (cached like the covers).
+      if (isGatefold(r.release?.formats, r.release?.notes)) {
+        const [left = null, right = null, spread = null] = await Promise.all(
+          (['gatefoldLeft', 'gatefoldRight', 'gatefoldSpread'] as const).map(async (role) => loadBitmap(await localSrc(imageForRole(r.release, r.local, role)))),
+        );
+        if (alive) {
+          made.gateLeft = left ? insideTexture(left, null, r.releaseId + 3, 8) : spread ? insideTexture(spread, 'left', r.releaseId + 3, 8) : null;
+          made.gateRight = right ? insideTexture(right, null, r.releaseId + 4, 8) : spread ? insideTexture(spread, 'right', r.releaseId + 4, 8) : null;
+        }
+        for (const b of [left, right, spread]) b?.close();
+        if (!alive) return;
+      }
       setTex(made);
     })();
     return () => {
       alive = false;
       if (made) {
-        for (const t of [made.front, made.back, made.labelA, made.labelB, made.groovesA.normal, made.groovesA.aniso, made.groovesB.normal, made.groovesB.aniso, made.bump]) t?.dispose();
+        for (const t of [made.front, made.back, made.gateLeft, made.gateRight, made.labelA, made.labelB, made.groovesA.normal, made.groovesA.aniso, made.groovesB.normal, made.groovesB.aniso, made.bump]) t?.dispose();
       }
       setTex(null);
     };

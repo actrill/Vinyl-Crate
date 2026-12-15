@@ -22,6 +22,9 @@ export interface InspectorTextures {
   bump: THREE.Texture;
   edgeColor: string;
   backColor: string;
+  /** Inside of a gatefold (left and right panels). Only set when the release is a gatefold and an inside image exists. */
+  gateLeft?: THREE.Texture | null;
+  gateRight?: THREE.Texture | null;
 }
 
 export type Stage = 'jacket' | 'disc';
@@ -50,6 +53,8 @@ export interface InspectorControls {
   toggleRecord(): void;
   reset(): void;
   turn(dir: -1 | 1): void;
+  /** Open or close a gatefold sleeve like a book. */
+  setGatefold(open: boolean): void;
   /** Re-render after the deck state changed. */
   wake(): void;
 }
@@ -66,6 +71,9 @@ interface Phys {
   reduced: boolean;
   invalidate: () => void;
   deckP: number; armAngle: number; armLift: number; platterOmega: number; platterAngle: number;
+  /** Gatefold opening, 0 closed – 1 open flat. */
+  gate: number; gateTarget: number; gateEnabled: boolean;
+  onGate?: (open: boolean) => void;
 }
 
 const DECK_TILT = -1.02;
@@ -137,6 +145,7 @@ function Turntable({ groupRef, platterRef, armYawRef, armPitchRef, seatRef }: {
 const nearestTurn = (a: number, base = 0) => base + Math.round((a - base) / TAU) * TAU;
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const easeOut = (t: number) => 1 - Math.pow(1 - clamp(t, 0, 1), 3);
+const easeInOut = (t: number) => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
 
 function cameraDistance(width: number, height: number): number {
   const f = (FIT * Math.min(width, height)) / height;
@@ -161,6 +170,9 @@ function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck }: {
   const armPitch = useRef<THREE.Group>(null);
   const seat = useRef<THREE.Object3D>(null);
   const wasDeck = useRef(false);
+  const gateHinge = useRef<THREE.Group>(null);
+  const gatefold = !!(tex.gateLeft || tex.gateRight);
+  useEffect(() => { phys.current.gateEnabled = gatefold; if (!gatefold) phys.current.gateTarget = 0; }, [gatefold, phys]);
 
   const faceGeo = useMemo(() => jacketFaceGeometry(), []);
   const sleeveGeo = useMemo(() => sleeveGeometry(), []);
@@ -226,11 +238,19 @@ function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck }: {
       moving = true;
     } else p.discFlip = p.discFlipTarget;
 
+    // Gatefold: the front cover swings open on its spine.
+    if (!p.dragging || Math.abs(p.gate - p.gateTarget) > 1e-3) {
+      if (Math.abs(p.gate - p.gateTarget) > 1e-3) {
+        p.gate = p.reduced ? p.gateTarget : THREE.MathUtils.damp(p.gate, p.gateTarget, 6, dt);
+        moving = true;
+      } else p.gate = p.gateTarget;
+    }
+
     // Turntable: blend in, swing the arm, spin the platter.
     const d = deck?.current ?? IDLE_DECK;
     if (d.active && !wasDeck.current) {
       // Take the record out (if it isn't) and turn the jacket to face front.
-      p.velX = p.velY = 0; p.targetX = 0; p.targetY = nearestTurn(p.rotY); p.sTarget = 2; p.zoomTarget = 1;
+      p.velX = p.velY = 0; p.targetX = 0; p.targetY = nearestTurn(p.rotY); p.sTarget = 2; p.zoomTarget = 1; p.gateTarget = 0;
     }
     wasDeck.current = d.active;
     if (d.active) p.discFlipTarget = d.face === 'B' ? Math.PI : 0;
@@ -264,13 +284,16 @@ function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck }: {
     // Apply to the scene.
     const out = easeOut(Math.min(p.s, 1));
     const t = clamp(p.s - 1, 0, 1.15);
-    camera.position.set(0, 0, cameraDistance(size.width, size.height) / p.zoom);
+    const g = easeInOut(p.gate);
+    // Pull back so the open spread (twice as wide) still fits.
+    camera.position.set(0, 0, (cameraDistance(size.width, size.height) / p.zoom) * (1 + 0.85 * g));
     camera.lookAt(0, 0, 0);
     if (jacket.current) {
       jacket.current.rotation.set(p.rotX, p.rotY, 0);
       const away = easeOut(p.deckP);
-      jacket.current.position.set(-1.9 * away, -0.62 * t - 0.2 * away, -0.55 * t - 0.4 * away);
+      jacket.current.position.set(-1.9 * away + 0.5 * g, -0.62 * t - 0.2 * away, -0.55 * t - 0.4 * away);
     }
+    if (gateHinge.current) gateHinge.current.rotation.y = -Math.PI * 0.985 * g;
     if (sleeve.current) {
       sleeve.current.position.y = 1.02 * out * (1 - clamp(t, 0, 1));
       sleeve.current.visible = p.s > 0.002;
@@ -346,9 +369,31 @@ function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck }: {
         <RoundedBox args={[JACKET.size - 0.002, JACKET.size - 0.002, JACKET.depth]} radius={JACKET.depth / 2.2} smoothness={3} castShadow>
           <meshStandardMaterial color={tex.edgeColor} roughness={0.85} bumpMap={tex.bump} bumpScale={0.4} />
         </RoundedBox>
-        <mesh geometry={faceGeo} position={[0, 0, JACKET.depth / 2 + 0.0004]}>
-          <meshStandardMaterial map={tex.front} roughness={0.62} bumpMap={tex.bump} bumpScale={0.25} />
-        </mesh>
+        {gatefold ? (
+          <>
+            {/* Inside right panel, under the front cover. */}
+            <mesh geometry={faceGeo} position={[0, 0, JACKET.depth / 2 + 0.0004]}>
+              <meshStandardMaterial map={tex.gateRight ?? undefined} color={tex.gateRight ? '#ffffff' : tex.backColor} roughness={0.66} />
+            </mesh>
+            {/* The front cover, hinged on the spine (left edge). */}
+            <group ref={gateHinge} position={[-JACKET.size / 2, 0, JACKET.depth / 2 + 0.0012]}>
+              <mesh position={[JACKET.size / 2, 0, 0.0012]} castShadow>
+                <boxGeometry args={[JACKET.size - 0.002, JACKET.size - 0.002, 0.0022]} />
+                <meshStandardMaterial color={tex.edgeColor} roughness={0.85} />
+              </mesh>
+              <mesh geometry={faceGeo} position={[JACKET.size / 2, 0, 0.0026]}>
+                <meshStandardMaterial map={tex.front} roughness={0.62} bumpMap={tex.bump} bumpScale={0.25} />
+              </mesh>
+              <mesh geometry={faceGeo} position={[JACKET.size / 2, 0, -0.0003]} rotation={[0, Math.PI, 0]}>
+                <meshStandardMaterial map={tex.gateLeft ?? undefined} color={tex.gateLeft ? '#ffffff' : tex.backColor} roughness={0.66} />
+              </mesh>
+            </group>
+          </>
+        ) : (
+          <mesh geometry={faceGeo} position={[0, 0, JACKET.depth / 2 + 0.0004]}>
+            <meshStandardMaterial map={tex.front} roughness={0.62} bumpMap={tex.bump} bumpScale={0.25} />
+          </mesh>
+        )}
         <mesh geometry={faceGeo} position={[0, 0, -JACKET.depth / 2 - 0.0004]} rotation={[0, Math.PI, 0]}>
           <meshStandardMaterial map={tex.back ?? undefined} color={tex.back ? '#ffffff' : tex.backColor} roughness={0.66} bumpMap={tex.bump} bumpScale={0.25} />
         </mesh>
@@ -398,8 +443,10 @@ function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck }: {
   );
 }
 
-export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEmpty, light = false, deck }: {
+export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEmpty, onGate, light = false, deck }: {
   tex: InspectorTextures;
+  /** Called when the gatefold opens or closes by gesture. */
+  onGate?: (open: boolean) => void;
   deck?: MutableRefObject<DeckState>;
   light?: boolean;
   reduced: boolean;
@@ -413,10 +460,12 @@ export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEm
     rotX: 0, rotY: 0, velX: 0, velY: 0, targetX: null, targetY: null, zoom: 1, zoomTarget: 1,
     s: 0, sVel: 0, sTarget: 0, spin: 0, spinVel: 0, discFlip: 0, discFlipTarget: 0, dragging: false, reduced, invalidate: () => undefined,
     deckP: 0, armAngle: ARM_REST, armLift: 1, platterOmega: 0, platterAngle: 0,
+    gate: 0, gateTarget: 0, gateEnabled: false,
   });
+  phys.current.onGate = onGate;
   phys.current.reduced = reduced;
-  const gesture = useRef<{ mode: 'pending' | 'rotate' | 'slide' | 'spin' | null; s0: number; lastAngle: number; lastT: number; omega: number; lastTap: number }>({
-    mode: null, s0: 0, lastAngle: 0, lastT: 0, omega: 0, lastTap: 0,
+  const gesture = useRef<{ mode: 'pending' | 'rotate' | 'slide' | 'spin' | 'gate' | 'gatePending' | null; g0: number; s0: number; lastAngle: number; lastT: number; omega: number; lastTap: number }>({
+    mode: null, g0: 0, s0: 0, lastAngle: 0, lastT: 0, omega: 0, lastTap: 0,
   });
 
   useEffect(() => {
@@ -424,11 +473,19 @@ export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEm
     const kick = () => p.invalidate();
     controlsRef.current = {
       flip() {
+        p.gateTarget = 0;
         if (p.sTarget > 1) p.discFlipTarget = p.discFlipTarget === 0 ? Math.PI : 0;
         else { p.velX = p.velY = 0; p.targetX = 0; p.targetY = Math.round(p.rotY / Math.PI) * Math.PI + Math.PI; }
         kick();
       },
+      setGatefold(open) {
+        if (!p.gateEnabled) return;
+        if (open) { p.velX = p.velY = 0; p.targetX = 0; p.targetY = nearestTurn(p.rotY); p.sTarget = 0; p.zoomTarget = 1; }
+        p.gateTarget = open ? 1 : 0;
+        kick();
+      },
       toggleRecord() {
+        p.gateTarget = 0;
         if (p.sTarget > 1) { p.sTarget = 0; p.discFlipTarget = 0; }
         else { p.velX = p.velY = 0; p.targetX = 0; p.targetY = nearestTurn(p.rotY); p.sTarget = 2; p.zoomTarget = 1; }
         kick();
@@ -467,7 +524,14 @@ export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEm
           const jacketPx = FIT * Math.min(rect.width, rect.height) * p.zoom;
           const top = cy - jacketPx / 2;
           const facingFront = Math.abs(p.rotX) < 0.45 && Math.abs(p.rotY - nearestTurn(p.rotY)) < 0.5;
-          if (p.sTarget > 1) {
+          const coverRight = cx + jacketPx / 2;
+          if (p.gateEnabled && p.sTarget <= 1 && (p.gateTarget > 0 || p.gate > 0.01)) {
+            g.mode = 'gate'; // while open, horizontal drags work the cover
+            g.g0 = p.gate;
+          } else if (p.gateEnabled && p.sTarget <= 1 && facingFront && ix > coverRight - jacketPx * 0.3 && ix < coverRight + 24 && iy > top + jacketPx * 0.28) {
+            g.mode = 'gatePending'; // the cover's free edge: a leftward drag opens it like a book
+            g.g0 = p.gate;
+          } else if (p.sTarget > 1) {
             g.mode = 'spin';
             g.lastAngle = Math.atan2(iy - cy, ix - cx);
             g.lastT = timeStamp;
@@ -479,6 +543,21 @@ export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEm
           } else g.mode = 'rotate';
         }
         if (g.mode === 'pending' && Math.hypot(mx, my) > 8) g.mode = my < 0 && Math.abs(my) > Math.abs(mx) ? 'slide' : 'rotate';
+        if (g.mode === 'gatePending' && Math.hypot(mx, my) > 8) {
+          if (mx < 0 && Math.abs(mx) > Math.abs(my)) { g.mode = 'gate'; p.targetX = 0; p.targetY = nearestTurn(p.rotY); }
+          else g.mode = 'rotate';
+        }
+        if (g.mode === 'gate') {
+          const jacketPx = FIT * Math.min(rect.width, rect.height) * p.zoom;
+          // The cover's edge travels about one cover-width to open fully.
+          p.gate = clamp(g.g0 - mx / (jacketPx * (1 + g.g0)), 0, 1);
+          p.gateTarget = p.gate;
+          if (last) {
+            const open = p.gate > 0.4 ? !(vx > 0.4 && dirX > 0) : vx > 0.4 && dirX < 0;
+            p.gateTarget = open ? 1 : 0;
+            if (open !== g.g0 > 0.5) p.onGate?.(open);
+          }
+        }
 
         if (g.mode === 'rotate') {
           p.rotY += dx * 0.0085;

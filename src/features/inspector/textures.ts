@@ -114,6 +114,17 @@ export function coverTexture(img: ImageBitmap | null, opts: { seed: number; fall
   return finish(c, opts.maxAniso);
 }
 
+/** One inside panel of a gatefold: a whole image, or the left/right half of a full spread. */
+export function insideTexture(img: ImageBitmap, half: 'left' | 'right' | null, seed: number, maxAniso: number): THREE.CanvasTexture {
+  const [c, ctx] = canvas(COVER_SIZE);
+  const w = half ? img.width / 2 : img.width;
+  const s = Math.min(w, img.height);
+  const x0 = (half === 'right' ? img.width / 2 : 0) + (w - s) / 2;
+  ctx.drawImage(img, x0, (img.height - s) / 2, s, s, 0, 0, COVER_SIZE, COVER_SIZE);
+  ageSurface(ctx, COVER_SIZE, seed);
+  return finish(c, maxAniso);
+}
+
 /** Plain back for jackets without a back-cover image. */
 export function plainBackTexture(color: string, maxAniso: number, seed: number): THREE.CanvasTexture {
   const [c, ctx] = canvas(512);

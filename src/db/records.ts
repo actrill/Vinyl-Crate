@@ -159,8 +159,11 @@ export function imageForRole(rel: DiscogsRelease | undefined, local: LocalRow | 
  */
 export function guessImage<T extends { type: string; width: number; height: number }>(imgs: T[], role: ImageRole): T | undefined {
   const primary = imgs.find((i) => i.type === 'primary') ?? imgs[0];
-  const rest = imgs.filter((i) => i !== primary);
+  // A roughly 2:1 photo is almost always an opened gatefold, never a back cover or a label.
+  const spread = imgs.find((i) => i !== primary && isSpread(i));
+  const rest = imgs.filter((i) => i !== primary && i !== spread);
   switch (role) {
+    case 'gatefoldSpread': return spread;
     case 'front': return primary;
     case 'back': return rest[0];
     case 'labelA': return rest[1];
@@ -169,11 +172,18 @@ export function guessImage<T extends { type: string; width: number; height: numb
   }
 }
 
+/** Width about twice the height (an opened gatefold photographed flat). */
+export function isSpread(i: { width: number; height: number }): boolean {
+  if (!i.width || !i.height) return false;
+  const a = i.width / i.height;
+  return a >= 1.75 && a <= 2.3;
+}
+
 export function roleOfImage(rel: DiscogsRelease | undefined, local: LocalRow | undefined, index: number): ImageRole {
   const explicit = local?.imageRoles?.[index];
   if (explicit) return explicit;
   const imgs = rel?.images ?? [];
-  for (const role of ['front', 'back', 'labelA', 'labelB'] as const) {
+  for (const role of ['front', 'back', 'labelA', 'labelB', 'gatefoldSpread'] as const) {
     if (imgs[index] && guessImage(imgs, role) === imgs[index]) return role;
   }
   return 'other';
