@@ -8,6 +8,21 @@ if (keystorePropsFile.exists()) keystorePropsFile.withInputStream { keystoreProp
 def signingValue = { String env, String prop -> System.getenv(env) ?: keystoreProps.getProperty(prop) }
 def releaseStoreFile = signingValue('CRATE_KEYSTORE_PATH', 'storeFile')
 
+// Versioning is automatic, so nobody has to bump numbers by hand:
+//  - versionCode = number of commits on the checked-out branch. Every squash
+//    merge to main adds one, so each build installs over the previous one.
+//  - versionName = "<major>.<minor>" from package.json + "." + versionCode, e.g. 1.1.3.
+// CRATE_VERSION_CODE / CRATE_VERSION_NAME override both (used by CI if set).
+def gitCommitCount = {
+    try {
+        def out = providers.exec { commandLine 'git', 'rev-list', '--count', 'HEAD' }.standardOutput.asText.get().trim()
+        return out.isInteger() ? out.toInteger() : 1
+    } catch (ignored) { return 1 }
+}
+def pkgVersion = new groovy.json.JsonSlurper().parse(rootProject.file('../package.json')).version as String
+def crateVersionCode = (System.getenv('CRATE_VERSION_CODE') ?: gitCommitCount().toString()) as Integer
+def crateVersionName = System.getenv('CRATE_VERSION_NAME') ?: "${pkgVersion.tokenize('.').take(2).join('.')}.${crateVersionCode}"
+
 android {
     namespace = "app.crate.vinyl"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -15,8 +30,8 @@ android {
         applicationId "app.crate.vinyl"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode((System.getenv('CRATE_VERSION_CODE') ?: '1') as Integer)
-        versionName(System.getenv('CRATE_VERSION_NAME') ?: '1.0')
+        versionCode crateVersionCode
+        versionName crateVersionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
