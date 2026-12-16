@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
-import { ArrowLeft, BookOpen, Disc3, Images, LocateFixed, RefreshCw, RotateCcw, RotateCw, ScanText, Undo2 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowDownToLine, ArrowLeft, BookOpen, Disc3, Images, LocateFixed, RefreshCw, RotateCcw, RotateCw, ScanText, Undo2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Library, RecordView } from '../../db/records';
 import { accessibleAccent, BRASS, extractDominantColor } from '../../lib/color';
 import { cachedImage } from '../../lib/imageCache';
@@ -17,6 +17,8 @@ import { DetailsSheet } from './DetailsSheet';
 import { useRecordTextures } from './useRecordTextures';
 import { discList } from '../../lib/media';
 import { useBackground } from '../scene/backgrounds';
+import { selectDesk } from '../scene/desks';
+import { resolveEquipment } from '../equipment/catalogue';
 import './record.css';
 
 const LINER_BG = '#ECE5D5';
@@ -27,6 +29,14 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
   const theme = useApp((s) => s.settings.theme);
   const bgId = useApp((s) => s.settings.background);
   const bg = useBackground(bgId);
+  const deskChoice = useApp((s) => s.settings.desk);
+  const myTurntable = useApp((s) => s.settings.turntable);
+  const myCdPlayer = useApp((s) => s.settings.cdPlayer);
+  const setup = useMemo(() => ({
+    desk: selectDesk(deskChoice, bgId),
+    turntable: resolveEquipment(myTurntable, 'turntable').model,
+    cdPlayer: resolveEquipment(myCdPlayer, 'cd').model,
+  }), [deskChoice, bgId, myTurntable, myCdPlayer]);
   const reduced = useReducedMotion();
   const [raw, setRaw] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -69,7 +79,9 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
       } else d.u = null;
       d.down = now.state === 'playing';
       d.spinning = now.state === 'playing' || now.state === 'loading';
-    } else { d.u = null; d.down = false; d.spinning = false; }
+      d.track = live ? now.track.trackNo : undefined;
+      d.elapsed = now.elapsed;
+    } else { d.u = null; d.down = false; d.spinning = false; d.track = undefined; d.elapsed = 0; }
     d.topInset = showCard ? (cardRef.current?.offsetHeight ?? 0) + 12 : 0;
     controls.current?.wake();
   });
@@ -143,7 +155,7 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
       </header>
 
       <div className="stage-area" ref={area}>
-        {tex && <Inspector tex={tex} light={theme === 'light'} reduced={reduced} controlsRef={controls} deck={deck} onStage={(st) => { setStage(st); if (st === 'jacket') setDiscSide('A'); if (st === 'disc') setGateOpen(false); }} onReady={onReady} onGate={setGateOpen} onZoom={onZoom} scene={bg.light} />}
+        {tex && <Inspector tex={tex} light={theme === 'light'} reduced={reduced} controlsRef={controls} deck={deck} setup={setup} onStage={(st) => { setStage(st); if (st === 'jacket') setDiscSide('A'); if (st === 'disc') setGateOpen(false); }} onReady={onReady} onGate={setGateOpen} onZoom={onZoom} scene={bg.light} />}
         {now && showCard && <div ref={cardRef} className="preview-card-wrap"><PreviewCard now={now} demo={isMockUser(username ?? "")} /></div>}
         {box && (
           <motion.div
@@ -162,9 +174,9 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
       </div>
 
       {deckOn ? (
-        <div className="inspector-controls deck-controls" role="toolbar" aria-label="Turntable">
-          {now ? <NowPlayingBar now={now} artist={r.artist} /> : <p className="deck-hint">Choose a track in the tracklist to drop the needle.</p>}
-          <button className="btn" onClick={() => { stopPreview(); setDeckOn(false); }}><Undo2 size={18} aria-hidden /> Off the turntable</button>
+        <div className="inspector-controls deck-controls" role="toolbar" aria-label={isCd ? 'CD player' : 'Turntable'}>
+          {now ? <NowPlayingBar now={now} artist={r.artist} /> : <p className="deck-hint">{isCd ? 'Choose a track in the tracklist to play it.' : 'Choose a track in the tracklist to drop the needle.'}</p>}
+          <button className="btn" onClick={() => { stopPreview(); setDeckOn(false); }}><Undo2 size={18} aria-hidden /> Lift off</button>
         </div>
       ) : (
       <div className="inspector-controls" role="toolbar" aria-label="Inspect the record">
@@ -197,6 +209,11 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
         <button className="btn" onClick={() => { setGateOpen(false); if (stage === 'disc') setDiscSide((d) => (d === 'A' ? 'B' : 'A')); controls.current?.flip(); }}>
           <RefreshCw size={18} aria-hidden /> {stage === 'disc' ? (isCd ? (discSide === 'A' ? 'Show shiny side' : 'Show printed side') : `Flip to side ${discSide === 'A' ? 'B' : 'A'}`) : 'Flip over'}
         </button>
+        {canTakeOut && (
+          <button className="btn" onClick={() => { setGateOpen(false); setDeckOn(true); }}>
+            <ArrowDownToLine size={18} aria-hidden /> {isCd ? 'Place in player' : 'Place on turntable'}
+          </button>
+        )}
         {canTakeOut && (
           <button className="btn primary" onClick={() => { setGateOpen(false); setDiscSide('A'); controls.current?.toggleRecord(); }}>
             {stage === 'disc' ? <><Undo2 size={18} aria-hidden /> Put back</> : <><Disc3 size={18} aria-hidden /> Take out {noun}{discs.length > 1 ? ` ${pick}` : ''}</>}

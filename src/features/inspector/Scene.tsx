@@ -1,12 +1,17 @@
 import { Environment, Lightformer, RoundedBox } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, type MutableRefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import * as THREE from 'three';
 import { grooveRadius } from '../../lib/groove';
 import { CD, cdBodyGeometry, discBodyGeometry, rectGeometry, ringGeometry, sleeveGeometry } from './geometry';
 import { fitSize, type RigSpec } from './rig';
 import { ARM_REST, DECK, armAngleForRadius } from './turntable';
-import type { DeckState, InspectorTextures, Phys, SceneLight, Stage } from './types';
+import type { DeckState, DeskSetup, InspectorTextures, Phys, SceneLight, Stage } from './types';
+import { CdPlayer3D } from '../equipment/models/CdPlayer3D';
+import { Turntable3D } from '../equipment/models/Turntable3D';
+import { deckLayout, deskDistance, deskPlacement, pivotInPlatterPlane } from '../equipment/models/layout';
+import { displayText, emptyDeckRefs } from '../equipment/models/parts';
+import { Desk } from '../scene/Desk';
 import { IDLE_DECK } from './types';
 
 export const FIT = 0.74;
@@ -14,8 +19,25 @@ export const FOV = 32;
 const TAU = Math.PI * 2;
 const TAN = Math.tan(THREE.MathUtils.degToRad(FOV / 2));
 
-const DECK_TILT = -1.02;
-const DECK_SCALE = 0.72;
+/** Where the desk is in the world, and how far above it the camera looks down (radians). */
+const DESK_ORIGIN = new THREE.Vector3(0, -1, 0);
+const DESK_EL = 0.6;
+const MM = 1 / 314;
+const RPM45 = (45 / 60) * Math.PI * 2;
+const _m2 = new THREE.Matrix4();
+const _m3 = new THREE.Matrix4();
+const _posA = new THREE.Vector3();
+const _quatA = new THREE.Quaternion();
+const _qd = new THREE.Quaternion();
+const _qi = new THREE.Quaternion();
+const _e = new THREE.Euler();
+const _camI = new THREE.Vector3();
+const _camD = new THREE.Vector3();
+const _tgt = new THREE.Vector3();
+const _tgtD = new THREE.Vector3();
+const _o = new THREE.Vector3();
+const _right = new THREE.Vector3();
+const _up = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _s = new THREE.Matrix4();
 const _pos = new THREE.Vector3();
@@ -38,61 +60,6 @@ export function cameraDistance(width: number, height: number, size = 1): number 
 /** World units per screen pixel on a plane `dist` from the camera. */
 export function worldPerPx(dist: number, height: number): number {
   return (2 * dist * TAN) / height;
-}
-
-function Turntable({ groupRef, platterRef, armYawRef, armPitchRef, seatRef }: {
-  groupRef: React.RefObject<THREE.Group | null>; platterRef: React.RefObject<THREE.Group | null>;
-  armYawRef: React.RefObject<THREE.Group | null>; armPitchRef: React.RefObject<THREE.Group | null>; seatRef: React.RefObject<THREE.Object3D | null>;
-}) {
-  const { plinth, platterOffset: o, platterRadius: R, platterHeight: H, pivot, armLength: L } = DECK;
-  return (
-    <group ref={groupRef} visible={false}>
-      <RoundedBox args={[plinth.w, plinth.h, plinth.d]} radius={0.02} smoothness={3} position={[0, 0, -plinth.d / 2]} castShadow receiveShadow>
-        <meshStandardMaterial color="#5A3E2B" roughness={0.5} metalness={0.05} />
-      </RoundedBox>
-      <group position={[o.x, o.y, 0]}>
-        <group ref={platterRef}>
-          <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, H / 2]} castShadow>
-            <cylinderGeometry args={[R, R, H, 96]} />
-            <meshStandardMaterial color="#8d887e" metalness={0.85} roughness={0.32} />
-          </mesh>
-          <mesh position={[0, 0, H + 0.0004]}>
-            <circleGeometry args={[R * 0.97, 96]} />
-            <meshStandardMaterial color="#19191a" roughness={0.95} />
-          </mesh>
-          <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0, H + 0.012]}>
-            <cylinderGeometry args={[0.009, 0.009, 0.03, 16]} />
-            <meshStandardMaterial color="#d8d2c4" metalness={0.9} roughness={0.2} />
-          </mesh>
-        </group>
-        <object3D ref={seatRef} position={[0, 0, H + 0.0046]} />
-        <mesh rotation={[Math.PI / 2, 0, 0]} position={[pivot.x, pivot.y, 0.03]} castShadow>
-          <cylinderGeometry args={[0.045, 0.05, 0.06, 32]} />
-          <meshStandardMaterial color="#2b2a28" metalness={0.6} roughness={0.4} />
-        </mesh>
-        <group ref={armYawRef} position={[pivot.x, pivot.y, 0.07]}>
-          <group ref={armPitchRef}>
-            <mesh rotation={[0, 0, Math.PI / 2]} position={[-0.06, 0, 0]} castShadow>
-              <cylinderGeometry args={[0.026, 0.026, 0.05, 24]} />
-              <meshStandardMaterial color="#3a3936" metalness={0.7} roughness={0.35} />
-            </mesh>
-            <mesh rotation={[0, 0, -Math.PI / 2]} position={[L / 2 - 0.02, 0, 0]} castShadow>
-              <cylinderGeometry args={[0.006, 0.006, L - 0.04, 12]} />
-              <meshStandardMaterial color="#d6d1c5" metalness={0.9} roughness={0.22} />
-            </mesh>
-            <mesh position={[L - 0.012, 0, -0.016]} rotation={[0, 0, 0.35]} castShadow>
-              <boxGeometry args={[0.07, 0.03, 0.012]} />
-              <meshStandardMaterial color="#26211c" metalness={0.3} roughness={0.5} />
-            </mesh>
-            <mesh position={[L, 0, -0.032]}>
-              <boxGeometry args={[0.012, 0.012, 0.022]} />
-              <meshStandardMaterial color="#B8913E" metalness={0.8} roughness={0.3} />
-            </mesh>
-          </group>
-        </group>
-      </group>
-    </group>
-  );
 }
 
 /** A vinyl record: lathed body, grooved faces and paper labels. */
@@ -153,8 +120,10 @@ function CompactDisc({ tex, spec }: { tex: InspectorTextures; spec: RigSpec }) {
 
 const SMOKE = { color: '#f4f6f8', roughness: 0.04, transparent: true, opacity: 0.16, clearcoat: 1, envMapIntensity: 1.2 } as const;
 
-export function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck, light }: {
+export function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck, light, setup }: {
   light?: SceneLight | null;
+  /** The desk and the equipment from Settings, for Place on turntable and previews. */
+  setup?: DeskSetup | null;
   tex: InspectorTextures; shadowOpacity: number; phys: MutableRefObject<Phys>; onStage: (s: Stage) => void; onReady: () => void;
   deck?: MutableRefObject<DeckState>;
 }) {
@@ -168,12 +137,21 @@ export function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck, light 
   const discFlip = useRef<THREE.Group>(null);
   const discSpin = useRef<THREE.Group>(null);
   const lastStage = useRef<Stage>('jacket');
-  const deckGroup = useRef<THREE.Group>(null);
-  const platter = useRef<THREE.Group>(null);
-  const armYaw = useRef<THREE.Group>(null);
-  const armPitch = useRef<THREE.Group>(null);
-  const seat = useRef<THREE.Object3D>(null);
+  const deskWorld = useRef<THREE.Group>(null);
+  const deskLight = useRef<THREE.DirectionalLight>(null);
+  const deskTarget = useRef<THREE.Object3D>(null);
+  const deskFill = useRef<THREE.HemisphereLight>(null);
+  const spot = useRef<THREE.SpotLight>(null);
+  const shadowMat = useRef<THREE.ShadowMaterial>(null);
+  const refs = useMemo(() => emptyDeckRefs(), []);
   const wasDeck = useRef(false);
+  const [deskLive, setDeskLive] = useState(false);
+  // The equipment for this format, and where everything sits on the desk (mm).
+  const equip = spec.family === 'cd' ? setup?.cdPlayer : spec.family === 'vinyl' ? setup?.turntable : null;
+  const layout = useMemo(() => (equip ? deckLayout(equip) : null), [equip]);
+  const place = useMemo(() => (layout ? deskPlacement(layout, { w: spec.k * 314, h: spec.k * spec.aspect * 314 }) : null), [layout, spec.k, spec.aspect]);
+  const pivot = useMemo(() => (layout ? pivotInPlatterPlane(layout) : null), [layout]);
+  useEffect(() => { if (deskLight.current && deskTarget.current) deskLight.current.target = deskTarget.current; }, [deskLive]);
   const hinge = useRef<THREE.Group>(null);
   const gatefold = spec.packaging === 'jacket' && !!(tex.gateLeft || tex.gateRight);
   useEffect(() => { phys.current.gateEnabled = gatefold; if (!gatefold) phys.current.gateTarget = 0; }, [gatefold, phys]);
@@ -256,18 +234,37 @@ export function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck, light 
       if (!p.dragging) { p.gate = damp(p.gate, p.gateTarget, 6); moving = true; }
     } else p.gate = p.gateTarget;
 
-    // Turntable (vinyl): blend in, swing the arm, spin the platter.
+    // Desk mode: the equipment from Settings, the record lowered onto the platter
+    // or the disc into the tray, the camera pulled back to look down at the desk.
     const d = deck?.current ?? IDLE_DECK;
-    const deckOn = d.active && spec.family === 'vinyl';
+    const deckOn = d.active && spec.canTakeOut && !!layout;
+    const isCd = spec.family === 'cd';
     if (deckOn && !wasDeck.current) {
-      p.velX = p.velY = 0; p.targetX = 0; p.targetY = nearestTurn(p.rotY); p.sTarget = 2; p.zoomTarget = 1; p.panTX = p.panTY = 0; p.gateTarget = 0; p.reading = false;
+      p.velX = p.velY = 0; p.targetX = 0; p.targetY = nearestTurn(p.rotY); p.sTarget = 2; p.zoomTarget = 1; p.panTX = p.panTY = 0; p.gateTarget = 0;
+      p.reading = false; p.spinTarget = null; p.spinVel = 0; p.discFlipTarget = 0;
+      if (!deskLive) setDeskLive(true);
     }
+    if (!deckOn && wasDeck.current) { p.velX = p.velY = 0; p.targetX = 0; p.targetY = nearestTurn(p.rotY); p.zoomTarget = 1; p.panTX = p.panTY = 0; }
     wasDeck.current = deckOn;
-    if (deckOn) p.discFlipTarget = d.face === 'B' ? Math.PI : 0;
-    const deckTarget = deckOn ? 1 : 0;
-    if (Math.abs(p.deckP - deckTarget) > 1e-3) { p.deckP = damp(p.deckP, deckTarget, 4.2); moving = true; } else p.deckP = deckTarget;
-    const radius = d.u === null ? null : grooveRadius(d.u, spec.trueDisc.grooveIn, spec.trueDisc.grooveOut);
-    const wantAngle = radius === null ? ARM_REST : armAngleForRadius(radius) ?? ARM_REST;
+    if (deckOn) p.discFlipTarget = !isCd && d.face === 'B' ? Math.PI : 0;
+    const seated = p.seatP > 0.995;
+    const armHome = p.armLift > 0.9 && Math.abs(p.armAngle - ARM_REST) < 0.05;
+    let seatTarget: number, trayTarget = 0;
+    if (isCd) {
+      const trayOpen = p.trayP > 0.97;
+      trayTarget = deckOn ? (seated ? 0 : 1) : p.seatP > 0.005 ? 1 : 0;
+      seatTarget = deckOn ? (p.deckP > 0.6 && (trayOpen || seated) ? 1 : 0) : trayOpen ? 0 : p.seatP;
+    } else seatTarget = deckOn ? (p.deckP > 0.55 ? 1 : 0) : armHome ? 0 : p.seatP;
+    const deckTarget = deckOn || p.seatP > 0.25 ? 1 : 0;
+    const step = (v: number, to: number, secs: number) => (p.reduced ? to : v < to ? Math.min(to, v + dt / secs) : Math.max(to, v - dt / secs));
+    if (Math.abs(p.deckP - deckTarget) > 1e-3) { p.deckP = damp(p.deckP, deckTarget, 3.4); moving = true; } else p.deckP = deckTarget;
+    if (p.seatP !== seatTarget) { p.seatP = step(p.seatP, seatTarget, 1.3); moving = true; }
+    if (p.trayP !== trayTarget) { p.trayP = step(p.trayP, trayTarget, 0.8); moving = true; }
+
+    // Tonearm (vinyl): lift, swing to the groove, lower; the platter spins up and down.
+    const radius = d.u === null || !seated || isCd ? null : grooveRadius(d.u, spec.trueDisc.grooveIn, spec.trueDisc.grooveOut);
+    const arm = layout?.arm;
+    const wantAngle = radius === null || !arm ? ARM_REST : armAngleForRadius(radius * 314, pivot!, arm.length) ?? ARM_REST;
     const wantDown = deckOn && d.down && radius !== null;
     const far = Math.abs(p.armAngle - wantAngle) > (p.armLift < 0.1 ? 0.04 : 0.006);
     if (p.reduced) { p.armAngle = wantAngle; p.armLift = wantDown ? 0 : 1; }
@@ -280,7 +277,8 @@ export function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck, light 
         else p.armAngle = wantAngle;
       } else moving = true;
     }
-    const omegaTarget = deckOn && d.spinning && !p.reduced ? DECK.omega : 0;
+    const omega = isCd ? 12 : spec.inches === 7 ? RPM45 : DECK.omega;
+    const omegaTarget = deckOn && seated && d.spinning && !p.reduced ? omega : 0;
     if (Math.abs(p.platterOmega - omegaTarget) > 1e-3) { p.platterOmega = THREE.MathUtils.damp(p.platterOmega, omegaTarget, omegaTarget ? 2.2 : 1.1, dt); moving = true; }
     else p.platterOmega = omegaTarget;
     if (p.platterOmega > 0) { p.platterAngle -= p.platterOmega * dt; moving = true; }
@@ -291,23 +289,50 @@ export function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck, light 
     const tt = clamp(t, 0, 1);
     const g = easeInOut(p.gate);
     const fit = fitSize(spec);
-    const camDist = (cameraDistance(size.width, size.height, fit) / p.zoom) * (1 + 0.85 * g);
-    camera.position.set(p.panX, p.panY, camDist);
-    camera.lookAt(p.panX, p.panY, 0);
+    const e = easeInOut(p.deckP);
+    const camDistI = (cameraDistance(size.width, size.height, fit) / p.zoom) * (1 + 0.85 * g);
+    _camI.set(p.panX, p.panY, camDistI);
+    _tgt.set(p.panX, p.panY, 0);
+    let camDist = camDistI;
+    if (e > 0 && place) {
+      // Orbit the desk: one finger turns (rotY) and tilts (rotX); pan moves in the screen plane.
+      const az = -p.rotY, el = clamp(DESK_EL + p.rotX * 0.6, 0.12, 1.45);
+      const distD = (deskDistance(place.box, DESK_EL, size.width, size.height, TAN) * MM) / p.zoom;
+      _o.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el));
+      _right.set(Math.cos(az), 0, -Math.sin(az));
+      _up.crossVectors(_o, _right);
+      const lift = (d.topInset / 2) * worldPerPx(distD, size.height);
+      _tgtD.set(place.centre.x * MM, place.centre.y * MM, place.centre.z * MM).add(DESK_ORIGIN)
+        .addScaledVector(_right, p.panX).addScaledVector(_up, p.panY + lift);
+      _camD.copy(_tgtD).addScaledVector(_o, distD);
+      _camI.lerp(_camD, e);
+      _tgt.lerp(_tgtD, e);
+      camDist = THREE.MathUtils.lerp(camDistI, distD, e);
+    }
+    p.camBase = camDist * p.zoom;
+    camera.position.copy(_camI);
+    camera.lookAt(_tgt);
     camera.updateMatrixWorld();
 
     const kind = spec.packaging;
     const cdHinged = kind === 'jewel' || kind === 'digipak';
     if (rig.current) {
       rig.current.scale.setScalar(spec.k);
-      rig.current.rotation.set(p.rotX, p.rotY, 0);
-      const away = easeOut(p.deckP);
       // Units below are rig units (× k in the world).
-      rig.current.position.set((-1.9 * away + 0.5 * g) * spec.k, (-0.62 * t - 0.2 * away) * spec.k * H, (-0.55 * t - 0.4 * away) * spec.k);
+      rig.current.position.set(0.5 * g * spec.k, -0.62 * t * spec.k * H, -0.55 * t * spec.k);
+      _qi.setFromEuler(_e.set(e > 0 ? p.rotX * (1 - e) : p.rotX, e > 0 ? p.rotY * (1 - e) : p.rotY, 0));
+      if (e > 0 && place) {
+        // The jacket or case lies on the desk in front of the equipment.
+        _pos.set(place.jacket.x * MM, D * spec.k / 2 + 0.002, place.jacket.z * MM).add(DESK_ORIGIN);
+        rig.current.position.lerp(_pos, e);
+        _qd.setFromEuler(_e.set(-Math.PI / 2, 0, place.jacket.yaw, 'XYZ'));
+        _qi.slerp(_qd, e);
+      }
+      rig.current.quaternion.copy(_qi);
     }
     if (hinge.current) {
       if (kind === 'jacket') hinge.current.rotation.y = -Math.PI * 0.985 * g;
-      else if (cdHinged) hinge.current.rotation.y = -1.92 * out; // the lid opens about 110°
+      else if (cdHinged) hinge.current.rotation.y = -1.92 * out * (1 - e); // the lid opens about 110° (closed again on the desk)
     }
     if (sleeve.current) {
       sleeve.current.position.y = 1.02 * out * (1 - tt);
@@ -333,34 +358,49 @@ export function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck, light 
     if (discFlip.current) discFlip.current.rotation.y = p.discFlip;
     if (discSpin.current) discSpin.current.rotation.z = p.spin;
 
-    if (deckGroup.current) {
-      const e = easeOut(p.deckP);
-      const dg = deckGroup.current;
-      dg.visible = p.deckP > 0.002;
-      const wpp = worldPerPx(camDist, size.height);
-      const scale = DECK_SCALE * fit;
-      dg.position.set(p.panX, p.panY - (d.topInset / 2) * wpp - 0.05 * fit - (1 - e) * 2.4 * fit, 0.1 * fit);
-      dg.rotation.set(DECK_TILT, 0, 0);
-      dg.scale.setScalar(scale);
-      if (platter.current) platter.current.rotation.z = p.platterAngle;
-      if (armYaw.current) armYaw.current.rotation.z = p.armAngle;
-      if (armPitch.current) armPitch.current.rotation.y = -p.armLift * 0.16;
-      if (e > 0.001 && discPos.current && rig.current && seat.current) {
-        // Move the disc from in front of the sleeve onto the platter, at its true size.
-        dg.updateMatrixWorld(true);
-        rig.current.updateMatrixWorld(true);
-        _m.copy(rig.current.matrixWorld).invert().multiply(seat.current.matrixWorld).multiply(_s.makeScale(spec.k, spec.k, spec.k));
-        _m.decompose(_pos, _quat, _scl);
-        discPos.current.position.lerp(_pos, e);
-        discPos.current.quaternion.slerpQuaternions(_id, _quat, e);
-        discPos.current.scale.setScalar(THREE.MathUtils.lerp(1, _scl.x, e));
-        if (discTilt.current) discTilt.current.rotation.x *= 1 - e;
-        if (discSpin.current && deckOn) discSpin.current.rotation.z = p.spin + p.platterAngle * (d.face === 'B' ? -1 : 1);
-      } else if (discPos.current) {
-        discPos.current.quaternion.identity();
-        discPos.current.scale.setScalar(1);
-      }
+    if (deskWorld.current) {
+      deskWorld.current.visible = p.deckP > 0.002;
+      deskWorld.current.position.copy(DESK_ORIGIN);
+      deskWorld.current.scale.setScalar(MM);
     }
+    if (refs.platter) refs.platter.rotation.y = p.platterAngle;
+    if (refs.armYaw) refs.armYaw.rotation.y = p.armAngle;
+    if (refs.armPitch) refs.armPitch.rotation.z = p.armLift * 0.07;
+    refs.setTray?.(easeInOut(p.trayP));
+    for (const m of refs.lamps) m.emissiveIntensity = deckOn ? 2.4 : 0;
+    if (refs.display) {
+      const dt2 = displayText({ active: deckOn, spinning: d.spinning, track: d.track, elapsed: d.elapsed, loaded: seated && p.trayP < 0.05 });
+      const key = dt2.text + '|' + dt2.sub;
+      if (key !== refs.display.last) { refs.display.last = key; refs.display.draw(dt2.text, dt2.sub); }
+    }
+    if (spot.current) spot.current.intensity = 34 * (light?.key ?? 1) * (1 - 0.75 * e);
+    if (deskLight.current) deskLight.current.intensity = 5 * (light?.key ?? 1) * e;
+    if (deskFill.current) deskFill.current.intensity = 0.9 * (light?.ambient ?? 1) * e;
+    if (shadowMat.current) shadowMat.current.opacity = shadowOpacity * (1 - e);
+
+    if (p.seatP > 0.001 && discPos.current && rig.current && refs.seat && refs.seatAbove) {
+      // Carry the disc from in front of its sleeve to above the spindle, then lower it.
+      deskWorld.current?.updateMatrixWorld(true);
+      rig.current.updateMatrixWorld(true);
+      _s.makeRotationX(-Math.PI / 2).multiply(_m3.makeScale(314 * spec.k, 314 * spec.k, 314 * spec.k)).multiply(_m3.makeTranslation(0, 0, spec.disc.half));
+      _m2.copy(rig.current.matrixWorld).invert();
+      _m.copy(_m2).multiply(refs.seatAbove.matrixWorld).multiply(_s);
+      _m.decompose(_posA, _quatA, _scl);
+      const sp = p.seatP;
+      if (sp < 0.7) {
+        const f = easeInOut(sp / 0.7);
+        discPos.current.position.lerp(_posA, f);
+        discPos.current.quaternion.slerpQuaternions(_id, _quatA, f);
+        if (discTilt.current) discTilt.current.rotation.x *= 1 - f;
+      } else {
+        _m.copy(_m2).multiply(refs.seat.matrixWorld).multiply(_s);
+        _m.decompose(_pos, _quat, _scl);
+        discPos.current.position.lerpVectors(_posA, _pos, easeInOut((sp - 0.7) / 0.3));
+        discPos.current.quaternion.copy(_quat);
+        if (discTilt.current) discTilt.current.rotation.x = 0;
+      }
+      if (discSpin.current && sp > 0.99) discSpin.current.rotation.z = p.spin + p.platterAngle * (!isCd && d.face === 'B' ? -1 : 1);
+    } else if (discPos.current) discPos.current.quaternion.identity();
 
     // Where things are on screen, for gestures (spin centre, label hit test, sleeve edges).
     if (rig.current && discPos.current) {
@@ -393,6 +433,7 @@ export function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck, light 
       <ambientLight intensity={0.3 * (light?.ambient ?? 1)} color={light?.tint ?? '#fff0de'} />
       <hemisphereLight args={[light?.tint ?? '#fff4e6', '#17130f', 0.3]} />
       <spotLight
+        ref={spot}
         position={[-1.3, 1.7, 2.8]} angle={0.6} penumbra={1} intensity={34 * (light?.key ?? 1)} decay={2} color={light?.key ? light.keyColor : '#ffe1bf'}
         castShadow shadow-mapSize={[1024, 1024]} shadow-radius={14} shadow-blurSamples={16} shadow-bias={-0.0006}
       />
@@ -408,7 +449,7 @@ export function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck, light 
 
       <mesh position={[0, 0, -0.5]} receiveShadow>
         <planeGeometry args={[8, 8]} />
-        <shadowMaterial transparent opacity={shadowOpacity} />
+        <shadowMaterial ref={shadowMat} transparent opacity={shadowOpacity} />
       </mesh>
 
       <group ref={rig}>
@@ -540,7 +581,24 @@ export function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck, light 
         </group>
       </group>
 
-      <Turntable groupRef={deckGroup} platterRef={platter} armYawRef={armYaw} armPitchRef={armPitch} seatRef={seat} />
+      {deskLive && setup && equip && layout && place && (
+        <>
+          <object3D ref={deskTarget} position={DESK_ORIGIN} />
+          <hemisphereLight ref={deskFill} args={[light?.tint ?? '#fff4e6', '#2a2018', 0]} />
+          <directionalLight
+            ref={deskLight} position={[DESK_ORIGIN.x - 1.4, DESK_ORIGIN.y + 3.4, DESK_ORIGIN.z + 1.8]} intensity={0}
+            color={setup.desk.warm ? '#ffc27a' : light?.keyColor ?? '#ffe6cc'}
+            castShadow shadow-mapSize={[1024, 1024]} shadow-radius={10} shadow-blurSamples={12} shadow-bias={-0.0004}
+            shadow-camera-left={-2.6} shadow-camera-right={2.6} shadow-camera-top={2.6} shadow-camera-bottom={-2.6} shadow-camera-near={0.5} shadow-camera-far={9}
+          />
+          <group ref={deskWorld} visible={false}>
+            <Desk spec={setup.desk} cx={place.centre.x} cz={place.centre.z - 60} maxAniso={gl.capabilities.getMaxAnisotropy()} />
+            {equip.kind === 'turntable'
+              ? <Turntable3D model={equip} refs={refs} rpm45={spec.inches === 7} />
+              : <CdPlayer3D model={equip} refs={refs} />}
+          </group>
+        </>
+      )}
     </>
   );
 }

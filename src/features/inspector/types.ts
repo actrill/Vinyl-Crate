@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type { RigSpec } from './rig';
+import type { EquipmentModel } from '../equipment/catalogue';
+import type { DeskSpec } from '../scene/desks';
 
 export interface InspectorTextures {
   rig: RigSpec;
@@ -31,6 +33,13 @@ export interface SceneLight {
 }
 
 export type Stage = 'jacket' | 'disc';
+
+/** The desk and the equipment chosen in Settings. */
+export interface DeskSetup {
+  desk: DeskSpec;
+  turntable: EquipmentModel;
+  cdPlayer: EquipmentModel;
+}
 
 /**
  * The turntable for track previews. RecordScreen writes to this every time
@@ -83,7 +92,11 @@ export interface Phys {
   dragging: boolean;
   reduced: boolean;
   invalidate: () => void;
-  deckP: number; armAngle: number; armLift: number; platterOmega: number; platterAngle: number;
+  /** Desk mode blend (camera and jacket), the disc's way onto the platter or tray, and the CD tray. */
+  deckP: number; seatP: number; trayP: number;
+  /** Camera distance at zoom 1 (written by the scene, used to turn pixels into world units). */
+  camBase: number;
+  armAngle: number; armLift: number; platterOmega: number; platterAngle: number;
   gate: number; gateTarget: number; gateEnabled: boolean;
   canTakeOut: boolean;
   onGate?: (open: boolean) => void;

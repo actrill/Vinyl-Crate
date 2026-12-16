@@ -5,11 +5,11 @@ import * as THREE from 'three';
 import { fitSize } from './rig';
 import { FIT, FOV, Scene, cameraDistance, clamp, nearestTurn, worldPerPx } from './Scene';
 import { ARM_REST } from './turntable';
-import type { DeckState, InspectorControls, InspectorTextures, Phys, SceneLight, Stage } from './types';
+import type { DeckState, DeskSetup, InspectorControls, InspectorTextures, Phys, SceneLight, Stage } from './types';
 
 export { FIT } from './Scene';
 export { IDLE_DECK } from './types';
-export type { DeckState, InspectorControls, InspectorTextures, SceneLight, Stage } from './types';
+export type { DeckState, DeskSetup, InspectorControls, InspectorTextures, SceneLight, Stage } from './types';
 
 const TAU = Math.PI * 2;
 export const ZOOM_MIN = 0.7;
@@ -36,7 +36,8 @@ export function focalPan(pan0: { x: number; y: number }, o0: { x: number; y: num
   return { x: px - o.x * wpp, y: py + o.y * wpp };
 }
 
-export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEmpty, onGate, onZoom, light = false, scene, deck }: {
+export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEmpty, onGate, onZoom, light = false, scene, deck, setup }: {
+  setup?: DeskSetup | null;
   tex: InspectorTextures;
   onGate?: (open: boolean) => void;
   /** Called as the zoom settles, so sharper textures can be loaded when zoomed in. */
@@ -56,7 +57,7 @@ export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEm
     panX: 0, panY: 0, panTX: 0, panTY: 0, pinching: false,
     s: 0, sVel: 0, sTarget: 0, spin: 0, spinVel: 0, spinTarget: null, discFlip: 0, discFlipTarget: 0, tilt: 1, reading: false,
     dragging: false, reduced, invalidate: () => undefined,
-    deckP: 0, armAngle: ARM_REST, armLift: 1, platterOmega: 0, platterAngle: 0,
+    deckP: 0, seatP: 0, trayP: 0, camBase: 3, armAngle: ARM_REST, armLift: 1, platterOmega: 0, platterAngle: 0,
     gate: 0, gateTarget: 0, gateEnabled: false, canTakeOut: true,
     screen: { rigX: 0, rigY: 0, rigW: 0, discX: 0, discY: 0, labelR: 0, discR: 0 },
     discWorld: new THREE.Vector3(),
@@ -77,11 +78,12 @@ export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEm
   const wppAt = (z: number) => {
     const el = wrap.current;
     if (!el) return 0.001;
-    const p = phys.current;
-    const g = p.gate * p.gate * (3 - 2 * p.gate);
-    return worldPerPx((cameraDistance(el.clientWidth, el.clientHeight, fitRef.current) / z) * (1 + 0.85 * g), el.clientHeight);
+    return worldPerPx(phys.current.camBase / z, el.clientHeight);
   };
-  const clampPan = (v: number) => clamp(v, -fitRef.current * 1.1, fitRef.current * 1.1);
+  const clampPan = (v: number) => {
+    const r = phys.current.deckP > 0.5 ? 2.4 : fitRef.current * 1.1;
+    return clamp(v, -r, r);
+  };
   const settleZoom = () => {
     const p = phys.current;
     if (p.zoomTarget < 1) { p.zoomTarget = 1; p.panTX = p.panTY = 0; }
@@ -121,7 +123,7 @@ export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEm
       readLabel(on) {
         const want = on ?? !p.reading;
         const el = wrap.current;
-        if (!want || !el || !p.canTakeOut) { home(); kick(); return; }
+        if (!want || !el || !p.canTakeOut || p.deckP > 0.5) { home(); kick(); return; }
         p.gateTarget = 0;
         p.velX = p.velY = 0; p.targetX = 0; p.targetY = nearestTurn(p.rotY);
         if (p.sTarget <= 1) p.sTarget = 2;
@@ -129,9 +131,7 @@ export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEm
         p.spinVel = 0;
         p.spinTarget = nearestTurn(p.spin);
         const labelR = tex.rig.disc.label * tex.rig.k;
-        // The disc ends up centred in front of its sleeve; on the turntable, follow it.
-        p.panTX = p.deckP > 0.5 ? p.discWorld.x : 0;
-        p.panTY = p.deckP > 0.5 ? p.discWorld.y : 0;
+        p.panTX = p.panTY = 0;
         p.zoomTarget = labelZoom(labelR, fitRef.current, el.clientWidth, el.clientHeight);
         p.onZoom?.(p.zoomTarget);
         kick();
@@ -160,7 +160,7 @@ export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEm
           if (timeStamp - g.lastTap < 320) {
             g.lastTap = 0;
             const sc = p.screen;
-            const onLabel = p.sTarget > 1 && Math.hypot(cx - sc.discX, cy - sc.discY) < Math.max(sc.labelR * 1.1, 30);
+            const onLabel = !deckOn && p.sTarget > 1 && Math.hypot(cx - sc.discX, cy - sc.discY) < Math.max(sc.labelR * 1.1, 30);
             if (onLabel || p.reading) controlsRef.current?.readLabel(!p.reading);
             else controlsRef.current?.reset();
           } else { g.lastTap = timeStamp; onTapEmpty?.(); }
@@ -176,8 +176,10 @@ export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEm
           const right = sc.rigX + w / 2;
           const facingFront = Math.abs(p.rotX) < 0.45 && Math.abs(p.rotY - nearestTurn(p.rotY)) < 0.5;
           g.px0 = p.panX; g.py0 = p.panY;
-          if (p.zoom > PAN_ZOOM || deckOn) {
-            g.mode = 'pan'; // zoomed in (or on the turntable): one finger moves the view
+          if (p.zoom > PAN_ZOOM) {
+            g.mode = 'pan'; // zoomed in: one finger moves the view
+          } else if (deckOn) {
+            g.mode = 'rotate'; // on the desk: one finger walks the camera around
           } else if (p.gateEnabled && p.sTarget <= 1 && (p.gateTarget > 0 || p.gate > 0.01)) {
             g.mode = 'gate';
             g.g0 = p.gate;
@@ -285,7 +287,7 @@ export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEm
         gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', toneMapping: THREE.NeutralToneMapping }}
         aria-hidden
       >
-        <Scene tex={tex} phys={phys} onStage={onStage} onReady={onReady} shadowOpacity={light ? 0.12 : 0.22} deck={deck} light={scene} />
+        <Scene tex={tex} phys={phys} onStage={onStage} onReady={onReady} shadowOpacity={light ? 0.12 : 0.22} deck={deck} light={scene} setup={setup} />
       </Canvas>
     </div>
   );
