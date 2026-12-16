@@ -12,7 +12,11 @@ export interface MoodInput {
   styles: string[];
   formatSummary: string;
   year: number | null;
+  /** Physical format family, for the Session format filter. */
+  fmt?: { family: string };
 }
+
+export type MediaFilter = 'all' | 'vinyl' | 'cd';
 
 const lc = (s: string) => s.toLowerCase();
 const words = (s: string, keys: string[] | undefined) => !!keys?.some((k) => new RegExp(`\\b${k.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`).test(lc(s)));
@@ -39,8 +43,8 @@ export function moodsFor(r: MoodInput, moods: MoodDefinition[]): string[] {
 }
 
 /** Candidates for a session: scope 0 = all folders; mood null = any mood. */
-export function candidatesFor<T extends MoodInput>(records: T[], scope: number, mood: MoodDefinition | null): T[] {
-  return records.filter((r) => (scope === 0 || r.folderId === scope) && (!mood || matchesMood(r, mood)));
+export function candidatesFor<T extends MoodInput>(records: T[], scope: number, mood: MoodDefinition | null, media: MediaFilter = 'all'): T[] {
+  return records.filter((r) => (scope === 0 || r.folderId === scope) && (media === 'all' || r.fmt?.family === media) && (!mood || matchesMood(r, mood)));
 }
 
 export type Rng = () => number;
@@ -92,13 +96,13 @@ export interface SessionPlan<T> {
  */
 export function planSession<T extends MoodInput>(
   records: T[],
-  opts: { count: number; scope: number; mood: MoodDefinition | null; recent?: Set<number>; fillFromScope?: boolean; rng?: Rng },
+  opts: { count: number; scope: number; mood: MoodDefinition | null; media?: MediaFilter; recent?: Set<number>; fillFromScope?: boolean; rng?: Rng },
 ): SessionPlan<T> {
-  const pool = candidatesFor(records, opts.scope, opts.mood);
+  const pool = candidatesFor(records, opts.scope, opts.mood, opts.media);
   const picks = pickRecords(pool, opts.count, { recent: opts.recent, rng: opts.rng });
   const shortfall = opts.mood && pool.length < opts.count ? { available: pool.length, requested: opts.count } : null;
   if (shortfall && opts.fillFromScope) {
-    const rest = candidatesFor(records, opts.scope, null);
+    const rest = candidatesFor(records, opts.scope, null, opts.media);
     picks.push(...pickRecords(rest, opts.count - picks.length, { exclude: new Set(picks.map((p) => p.instanceId)), recent: opts.recent, rng: opts.rng }));
   }
   return { picks, shortfall };

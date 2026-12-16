@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { ArrowLeft, BookOpen, Disc3, Images, RefreshCw, RotateCcw, RotateCw, Undo2 } from 'lucide-react';
+import { ArrowLeft, BookOpen, Disc3, Images, LocateFixed, RefreshCw, RotateCcw, RotateCw, ScanText, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Library, RecordView } from '../../db/records';
 import { accessibleAccent, BRASS, extractDominantColor } from '../../lib/color';
@@ -15,6 +15,7 @@ import { pausePreview, stopPreview, usePlayer } from '../previews/player';
 import { AssignImagesSheet } from './AssignImagesSheet';
 import { DetailsSheet } from './DetailsSheet';
 import { useRecordTextures } from './useRecordTextures';
+import { discList } from '../../lib/media';
 import './record.css';
 
 const LINER_BG = '#ECE5D5';
@@ -30,6 +31,8 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
   const [discSide, setDiscSide] = useState<'A' | 'B'>('A');
   const [assignOpen, setAssignOpen] = useState(false);
   const [gateOpen, setGateOpen] = useState(false);
+  const [pick, setPick] = useState(1);
+  const [zoomed, setZoomed] = useState(1);
   const controls = useRef<InspectorControls | null>(null);
   const area = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
@@ -47,8 +50,9 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
   useEffect(() => { if (now) { setDeckOn(true); setGateOpen(false); } }, [now?.track.index]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Drive the turntable from playback.
-  const tracks = playableTracks(r?.release?.tracklist);
-  const disc = now?.track.disc ?? 1;
+  const isCd = r?.fmt.family === 'cd';
+  const tracks = playableTracks(r?.release?.tracklist, { cd: isCd });
+  const disc = now?.track.disc ?? pick;
   useEffect(() => {
     const d = deck.current;
     d.active = deckOn;
@@ -87,7 +91,11 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
     return () => ro.disconnect();
   }, []);
 
-  const tex = useRecordTextures(r, raw, disc);
+  const tex = useRecordTextures(r, raw, disc, zoomed > 1.8);
+  const onZoom = useCallback((z: number) => setZoomed(z), []);
+  const discs = r ? discList(r.fmt) : [];
+  const canTakeOut = tex?.rig.canTakeOut ?? true;
+  const noun = isCd ? 'disc' : 'record';
   // Only when the release is a gatefold AND an inside image exists.
   const hasGate = !!(tex?.gateLeft || tex?.gateRight);
   useEffect(() => { if (!tex) setReady(false); }, [tex]);
@@ -131,7 +139,7 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
       </header>
 
       <div className="stage-area" ref={area}>
-        {tex && <Inspector tex={tex} light={theme === 'light'} reduced={reduced} controlsRef={controls} deck={deck} onStage={(st) => { setStage(st); if (st === 'jacket') setDiscSide('A'); if (st === 'disc') setGateOpen(false); }} onReady={onReady} onGate={setGateOpen} />}
+        {tex && <Inspector tex={tex} light={theme === 'light'} reduced={reduced} controlsRef={controls} deck={deck} onStage={(st) => { setStage(st); if (st === 'jacket') setDiscSide('A'); if (st === 'disc') setGateOpen(false); }} onReady={onReady} onGate={setGateOpen} onZoom={onZoom} />}
         {now && showCard && <div ref={cardRef} className="preview-card-wrap"><PreviewCard now={now} demo={isMockUser(username ?? "")} /></div>}
         {box && (
           <motion.div
@@ -146,7 +154,7 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
             {thumb && <img src={thumb} alt="" />}
           </motion.div>
         )}
-        <p className="sr-only" aria-live="polite">{stage === 'disc' ? 'Record out of its sleeve. Drag in a circle to spin it.' : gateOpen ? 'Gatefold open.' : hasGate ? 'Record jacket. Drag to turn it over, or drag the right edge of the cover to the left to open the gatefold.' : 'Record jacket. Drag to turn it over.'}</p>
+        <p className="sr-only" aria-live="polite">{stage === 'disc' ? `${isCd ? 'Disc out of its case' : 'Record out of its sleeve'}. Drag in a circle to spin it. Double-tap the label to read it.` : gateOpen ? 'Gatefold open.' : hasGate ? 'Record jacket. Drag to turn it over, or drag the right edge of the cover to the left to open the gatefold.' : 'Record jacket. Drag to turn it over.'}</p>
       </div>
 
       {deckOn ? (
@@ -167,12 +175,29 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
             <BookOpen size={18} aria-hidden /> {gateOpen ? 'Close gatefold' : 'Open gatefold'}
           </button>
         )}
+        {discs.length > 1 && stage === 'jacket' && (
+          <div className="disc-pick" role="radiogroup" aria-label={r.fmt.boxSet ? 'Which disc to take out of the box set' : 'Which disc to take out'}>
+            {discs.map((d) => (
+              <button key={d.index} role="radio" aria-checked={pick === d.index} className="chip" onClick={() => setPick(d.index)}>{d.label}</button>
+            ))}
+          </div>
+        )}
+        {(stage === 'disc' || zoomed > 1.02) && (
+          <div className="turn-row">
+            {stage === 'disc' && (
+              <button className="icon-btn raised" onClick={() => controls.current?.readLabel()} aria-label={isCd ? 'Read the disc' : 'Read the label'}><ScanText size={20} aria-hidden /></button>
+            )}
+            {zoomed > 1.02 && <button className="icon-btn raised" onClick={() => controls.current?.reset()} aria-label="Reset the view"><LocateFixed size={20} aria-hidden /></button>}
+          </div>
+        )}
         <button className="btn" onClick={() => { setGateOpen(false); if (stage === 'disc') setDiscSide((d) => (d === 'A' ? 'B' : 'A')); controls.current?.flip(); }}>
-          <RefreshCw size={18} aria-hidden /> {stage === 'disc' ? `Flip to side ${discSide === 'A' ? 'B' : 'A'}` : 'Flip over'}
+          <RefreshCw size={18} aria-hidden /> {stage === 'disc' ? (isCd ? (discSide === 'A' ? 'Show shiny side' : 'Show printed side') : `Flip to side ${discSide === 'A' ? 'B' : 'A'}`) : 'Flip over'}
         </button>
-        <button className="btn primary" onClick={() => { setGateOpen(false); setDiscSide('A'); controls.current?.toggleRecord(); }}>
-          {stage === 'disc' ? <><Undo2 size={18} aria-hidden /> Put back</> : <><Disc3 size={18} aria-hidden /> Take out record</>}
-        </button>
+        {canTakeOut && (
+          <button className="btn primary" onClick={() => { setGateOpen(false); setDiscSide('A'); controls.current?.toggleRecord(); }}>
+            {stage === 'disc' ? <><Undo2 size={18} aria-hidden /> Put back</> : <><Disc3 size={18} aria-hidden /> Take out {noun}{discs.length > 1 ? ` ${pick}` : ''}</>}
+          </button>
+        )}
       </div>
       )}
 

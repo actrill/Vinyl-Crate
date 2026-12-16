@@ -26,7 +26,11 @@ const artistRefs = (r: MockRecord): DiscogsArtistRef[] =>
   r.artists.map(([name, join], i) => ({ id: 5000 + i, name, anv: '', join: join ?? '', role: '', tracks: '' }));
 
 /** Every fourth demo record is a gatefold with a photo of the opened sleeve. */
-export function mockGatefold(r: MockRecord): boolean { return r.id % 4 === 0 && r.images >= 2; }
+export function mockGatefold(r: MockRecord): boolean { return !r.format && r.id % 4 === 0 && r.images >= 2; }
+
+export function mockFormats(r: MockRecord) {
+  return r.format ?? [{ name: 'Vinyl', qty: '1', descriptions: r.formats, ...(mockGatefold(r) ? { text: 'Gatefold' } : {}) }];
+}
 
 function images(r: MockRecord): DiscogsImage[] {
   const kinds = ['front', 'back', 'labelA', 'labelB'].slice(0, r.images);
@@ -59,7 +63,7 @@ function basic(r: MockRecord) {
     year: r.year,
     thumb: `mock://img/${r.id}/front`,
     cover_image: `mock://img/${r.id}/front`,
-    formats: [{ name: 'Vinyl', qty: '1', descriptions: r.formats, ...(mockGatefold(r) ? { text: 'Gatefold' } : {}) }],
+    formats: mockFormats(r),
     labels: [{ id: 1, name: r.label, catno: r.catno }],
     artists: artistRefs(r),
     genres: r.genres,
@@ -101,7 +105,7 @@ function release(r: MockRecord): DiscogsRelease {
       { id: 2, name: 'Sample Pressing Plant', catno: '', entity_type_name: 'Pressed By' },
       { id: 3, name: 'Sample Mastering Studio', catno: '', entity_type_name: 'Lacquer Cut At' },
     ],
-    formats: [{ name: 'Vinyl', qty: '1', descriptions: r.formats, ...(mockGatefold(r) ? { text: 'Gatefold' } : {}) }],
+    formats: mockFormats(r),
     country: r.country,
     genres: r.genres,
     styles: r.styles,
@@ -146,7 +150,7 @@ function mockSearch(sp: URLSearchParams): DiscogsSearchPage {
     results = recs.flatMap((r) => {
       const own: DiscogsSearchResult = {
         id: r.id, type: 'release', master_id: r.master?.id ?? null, title: `${artistOf(r)} - ${r.title}`, year: String(r.year),
-        thumb: `mock://img/${r.id}/front`, cover_image: `mock://img/${r.id}/front`, label: [r.label], catno: r.catno, format: ['Vinyl', ...r.formats], country: r.country,
+        thumb: `mock://img/${r.id}/front`, cover_image: `mock://img/${r.id}/front`, label: [r.label], catno: r.catno, format: mockFormats(r).flatMap((f) => [f.name, ...f.descriptions, ...('text' in f && f.text ? [f.text] : [])]), country: r.country,
       };
       // Another pressing of the same album that isn't in the demo collection.
       const other: DiscogsSearchResult[] = r.master ? [{ ...own, id: r.master.id + 200000, year: String(r.master.year), catno: `${r.catno}-OG` }] : [];

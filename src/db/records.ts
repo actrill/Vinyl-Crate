@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo } from 'react';
 import type { DiscogsCustomField, DiscogsRelease } from '../api/types';
 import { resolveOriginalDate, type OriginalDate } from '../lib/anniversary';
+import { detectFormat, type MediaFormat } from '../lib/media';
 import { formatArtists, folderDisplayName } from '../lib/format';
 import { computeShelf, type ShelfPosition } from '../lib/shelf';
 import { defaultSortName } from '../lib/sortName';
@@ -23,6 +24,8 @@ export interface RecordView {
   label: string;
   catno: string;
   formatSummary: string;
+  /** What physical thing this is (vinyl LP/7"/10", CD and its packaging, cassette, box set). */
+  fmt: MediaFormat;
   genres: string[];
   styles: string[];
   coverUrl: string;
@@ -111,6 +114,7 @@ export function buildLibrary(
       label: label?.name.replace(/\s+\(\d+\)$/, '') ?? '',
       catno: label?.catno ?? '',
       formatSummary: formatSummary(rel, it),
+      fmt: detectFormat(rel?.formats ?? it.basic.formats),
       genres: rel?.genres ?? it.basic.genres,
       styles: rel?.styles ?? it.basic.styles,
       coverUrl: coverFor(rel, local) ?? it.basic.cover,
@@ -239,6 +243,7 @@ export function browseView(rel: DiscogsRelease, masterYear: number | null, maste
     pressingYear: rel.year || null,
     original: resolveOriginalDate({ releaseReleased: rel.released, releaseYear: rel.year || null, masterYear, masterMainReleased }),
     label: label?.name.replace(/\s+\(\d+\)$/, '') ?? '', catno: label?.catno ?? '',
+    fmt: detectFormat(formats),
     formatSummary: [...new Set(formats.flatMap((f) => [...(f.descriptions ?? []), ...(f.text ? [f.text] : [])]))].join(', '),
     genres: rel.genres ?? [], styles: rel.styles ?? [],
     coverUrl: guessImage(rel.images ?? [], 'front')?.uri ?? '',

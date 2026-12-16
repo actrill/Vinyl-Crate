@@ -1,4 +1,6 @@
 import { Disc3, Search as SearchIcon, User, X } from 'lucide-react';
+import { detectFormat, formatsFromSearch } from '../../lib/media';
+import { FormatBadge } from '../../ui/FormatBadge';
 import { useMemo, useRef, useState } from 'react';
 import type { DiscogsSearchParams, DiscogsSearchResult } from '../../api/types';
 import type { Library } from '../../db/records';
@@ -136,6 +138,7 @@ export function BrowseScreen({ lib }: { lib: Library }) {
                   {r.type !== 'artist' && (
                     <span className="small muted ellipsis">{[r.year, r.label?.[0], r.catno].filter(Boolean).join(' · ')}{r.type === 'master' ? ' · album' : ''}</span>
                   )}
+                  {r.type === 'release' && r.format?.length ? <FormatBadge fmt={detectFormat(formatsFromSearch(r.format))} /> : null}
                   {owned && <span className={`owned-badge ${owned}`}><Disc3 size={12} aria-hidden /> {owned === 'this' ? 'In your collection' : 'You own another pressing'}</span>}
                 </span>
               </button>

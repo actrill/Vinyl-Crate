@@ -14,6 +14,8 @@ export interface MockRecord {
   label: string;
   catno: string;
   formats: string[];
+  /** Full Discogs format entries when it isn't a single vinyl record (CDs, 7", box sets…). */
+  format?: Array<{ name: string; qty: string; descriptions: string[]; text?: string }>;
   country: string;
   genres: string[];
   styles: string[];
@@ -41,6 +43,7 @@ export const MOCK_FOLDERS: Array<{ id: number; name: string }> = [
   { id: 105, name: '05 Piano' },
   { id: 106, name: '06 Vocal & Groups' },
   { id: 107, name: '07 Classical' },
+  { id: 108, name: '08 CDs, Singles & Tapes' },
 ];
 
 export const MOCK_FIELDS = [
@@ -189,4 +192,38 @@ export const MOCK_RECORDS: MockRecord[] = [
   { id: 900061, folder: 107, artists: [['Leonard Bernstein', ','], ['Columbia Symphony Orchestra']], title: 'Rhapsody in Blue / An American in Paris', year: 1959, released: '1959',
     label: 'Columbia Masterworks', catno: 'MS 6091', formats: ['LP', 'Album', 'Stereo'], country: 'US', genres: ['Classical'], styles: ['Modern'],
     credits: [['George Gershwin', 'Composed By']], media: VGP, sleeve: VGP, rating: 4, value: 10, images: 1, dateAdded: '2023-03-03T12:00:00-08:00' },
+  // Other formats: CDs in a jewel case, digipak and card sleeve, a CD box set, 7-inch singles and a cassette.
+  { id: 900070, folder: 108, artists: [['Miles Davis']], title: 'Kind of Blue', year: 1997, released: '1997',
+    master: { id: 800030, year: 1959, released: '1959-08-17' }, label: 'Columbia', catno: 'CK 64935', formats: ['Album', 'Reissue', 'Remastered'],
+    format: [{ name: 'CD', qty: '1', descriptions: ['Album', 'Reissue', 'Remastered'] }], country: 'US', genres: ['Jazz'], styles: ['Modal'],
+    tracks: [['1', 'So What', '9:22'], ['2', 'Freddie Freeloader', '9:46'], ['3', 'Blue in Green', '5:37'], ['4', 'All Blues', '11:33'], ['5', 'Flamenco Sketches', '9:26']],
+    credits: [['Teo Macero', 'Producer']], media: NM, sleeve: NM, rating: 5, value: 8, images: 4, dateAdded: '2024-02-11T12:00:00-08:00' },
+  { id: 900071, folder: 108, artists: [['John Coltrane']], title: 'A Love Supreme', year: 2003, released: '2003',
+    label: 'Impulse!', catno: '589 945-2', formats: ['Album', 'Reissue'],
+    format: [{ name: 'CD', qty: '1', descriptions: ['Album', 'Reissue', 'Remastered'], text: 'Digipak' }], country: 'Europe', genres: ['Jazz'], styles: ['Modal', 'Free Jazz'],
+    tracks: [['1', 'Part I - Acknowledgement', '7:43'], ['2', 'Part II - Resolution', '7:20'], ['3', 'Part III - Pursuance', '10:42'], ['4', 'Part IV - Psalm', '7:05']],
+    credits: [['Bob Thiele', 'Producer']], media: NM, sleeve: VGP, rating: 5, value: 12, images: 4, dateAdded: '2024-05-02T12:00:00-07:00' },
+  { id: 900072, folder: 108, artists: [['Nina Simone']], title: 'Little Girl Blue', year: 2013, released: '2013',
+    label: 'Bethlehem Records', catno: 'BCP 6028', formats: ['Album', 'Reissue'],
+    format: [{ name: 'CD', qty: '1', descriptions: ['Album', 'Reissue'], text: 'Cardboard sleeve' }], country: 'Japan', genres: ['Jazz'], styles: ['Vocal'],
+    credits: [['Syd Nathan', 'Producer']], media: NM, sleeve: NM, rating: 4, value: 9, images: 2, dateAdded: '2025-01-20T12:00:00-08:00' },
+  { id: 900073, folder: 108, artists: [['Bill Evans Trio']], title: 'The Complete Village Vanguard Recordings, 1961', year: 2005, released: '2005',
+    label: 'Riverside Records', catno: '3RCD-4443-2', formats: ['Compilation', 'Remastered'],
+    format: [{ name: 'Box Set', qty: '1', descriptions: ['Compilation'] }, { name: 'CD', qty: '3', descriptions: ['Album', 'Remastered'] }], country: 'US', genres: ['Jazz'], styles: ['Post Bop'],
+    tracks: [['1-1', 'Gloria\'s Step (Take 1)', '6:11'], ['1-2', 'Alice in Wonderland (Take 1)', '8:39'], ['1-3', 'My Foolish Heart', '4:56'], ['2-1', 'All of You (Take 2)', '8:16'], ['2-2', 'Waltz for Debby (Take 2)', '6:53'], ['3-1', 'Jade Visions (Take 2)', '4:00'], ['3-2', 'Milestones', '6:28']],
+    credits: [['Orrin Keepnews', 'Producer']], media: NM, sleeve: VGP, rating: 5, value: 35, images: 2, dateAdded: '2025-06-14T12:00:00-07:00' },
+  { id: 900074, folder: 108, artists: [['The Dave Brubeck Quartet']], title: 'Take Five / Blue Rondo à la Turk', year: 1961, released: '1961',
+    label: 'Columbia', catno: '4-41479', formats: ['7"', '45 RPM', 'Single'],
+    format: [{ name: 'Vinyl', qty: '1', descriptions: ['7"', '45 RPM', 'Single'] }], country: 'US', genres: ['Jazz'], styles: ['Cool Jazz'],
+    tracks: [['A', 'Take Five', '2:55'], ['B', 'Blue Rondo à la Turk', '6:44']],
+    credits: [['Teo Macero', 'Producer']], media: VGP, sleeve: VG, rating: 4, value: 15, images: 4, dateAdded: '2022-08-30T12:00:00-07:00' },
+  { id: 900075, folder: 108, artists: [['Ella Fitzgerald']], title: 'Mack the Knife / Lorelei', year: 1960, released: '1960',
+    label: 'Verve Records', catno: 'VK-10209', formats: ['7"', '45 RPM', 'Single'],
+    format: [{ name: 'Vinyl', qty: '1', descriptions: ['7"', '45 RPM', 'Single'] }], country: 'US', genres: ['Jazz'], styles: ['Vocal'],
+    tracks: [['A', 'Mack the Knife', '4:41'], ['B', 'Lorelei', '3:01']],
+    credits: [['Norman Granz', 'Producer']], media: VG, sleeve: VG, rating: 3, value: 6, images: 1, dateAdded: '2021-04-04T12:00:00-07:00' },
+  { id: 900076, folder: 108, artists: [['Chet Baker']], title: 'Chet Baker Sings', year: 1988, released: '1988',
+    label: 'Pacific Jazz', catno: '4N-16166', formats: ['Album', 'Reissue'],
+    format: [{ name: 'Cassette', qty: '1', descriptions: ['Album', 'Reissue'] }], country: 'US', genres: ['Jazz'], styles: ['Cool Jazz', 'Vocal'],
+    credits: [['Richard Bock', 'Producer']], media: VGP, sleeve: VGP, rating: 4, value: 5, images: 1, dateAdded: '2020-12-12T12:00:00-08:00' },
 ];

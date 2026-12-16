@@ -44,13 +44,15 @@ export interface PriceRow {
   fetchedAt: number;
 }
 
-export type ImageRole = 'front' | 'back' | 'labelA' | 'labelB' | 'gatefoldLeft' | 'gatefoldRight' | 'gatefoldSpread' | 'other';
+export type ImageRole = 'front' | 'back' | 'labelA' | 'labelB' | 'gatefoldLeft' | 'gatefoldRight' | 'gatefoldSpread' | 'disc' | 'insert' | 'other';
 
 /** Everything the user sets on-device. Survives syncs; never sent to Discogs. */
 export interface LocalRow {
   releaseId: number;
   sortName?: string;
   manualDate?: string;
+  /** You marked this record as a gatefold (item 5). */
+  gatefold?: boolean;
   /** Image roles keyed by image index in release.images. */
   imageRoles?: Record<number, ImageRole>;
 }

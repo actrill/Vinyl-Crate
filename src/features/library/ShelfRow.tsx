@@ -4,6 +4,7 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState }
 import * as THREE from 'three';
 import type { RecordView } from '../../db/records';
 import { setShelfTextureListener, shelfTexture } from './shelfTextures';
+import { rigSpec } from '../inspector/rig';
 
 // The shelf: one horizontal row of sleeves in 3D, like flipping through a bin.
 // One Canvas for the whole row; only records within ±WINDOW of the centre are
@@ -63,13 +64,26 @@ const geo = new THREE.BoxGeometry(SIZE, SIZE, DEPTH);
 function Sleeve({ r, motion, index, onTap, light }: { r: RecordView; motion: React.MutableRefObject<Motion>; index: number; onTap: (i: number) => void; light: boolean }) {
   const ref = useRef<THREE.Group>(null);
   const tex = shelfTexture(r.coverUrl);
+  // True size against an LP: a jewel case or 7" stands on the bin floor beside the 12" sleeves.
+  const dims = useMemo(() => {
+    const spec = rigSpec(r.fmt);
+    const w = spec.k, h = spec.k * spec.aspect;
+    return { w, h, d: Math.max(spec.depth * spec.k, DEPTH) / DEPTH, y: -(SIZE - h) / 2 };
+  }, [r.fmt]);
   const mats = useMemo(() => {
+    // Non-square cases show a centre crop of the square cover.
+    const a = dims.h / dims.w;
+    let map = tex;
+    if (tex && Math.abs(a - 1) > 0.02) {
+      map = tex.clone();
+      if (a > 1) { map.repeat.set(1 / a, 1); map.offset.set((1 - 1 / a) / 2, 0); } else { map.repeat.set(1, a); map.offset.set(0, (1 - a) / 2); }
+    }
     const edge = new THREE.MeshStandardMaterial({ color: light ? '#cfc6b3' : '#3b3631', roughness: 0.9 });
-    const front = new THREE.MeshStandardMaterial({ color: tex ? '#ffffff' : '#5A3E2B', roughness: 0.6, map: tex ?? null });
+    const front = new THREE.MeshStandardMaterial({ color: tex ? '#ffffff' : '#5A3E2B', roughness: 0.6, map: map ?? null });
     const back = new THREE.MeshStandardMaterial({ color: '#d9d1c0', roughness: 0.85 });
     return [edge, edge, edge, edge, front, back];
-  }, [tex, light]);
-  useEffect(() => () => { for (const m of new Set(mats)) m.dispose(); }, [mats]);
+  }, [tex, light, dims]);
+  useEffect(() => () => { for (const m of new Set(mats)) { if (m.map && m.map !== tex) m.map.dispose(); m.dispose(); } }, [mats, tex]);
 
   useFrame(() => {
     const g = ref.current;
@@ -88,7 +102,7 @@ function Sleeve({ r, motion, index, onTap, light }: { r: RecordView; motion: Rea
 
   return (
     <group ref={ref}>
-      <mesh geometry={geo} material={mats} onClick={(e: ThreeEvent<MouseEvent>) => { if (e.delta < 8) { e.stopPropagation(); onTap(index); } }} />
+      <mesh geometry={geo} material={mats} scale={[dims.w, dims.h, dims.d]} position={[0, dims.y, 0]} onClick={(e: ThreeEvent<MouseEvent>) => { if (e.delta < 8) { e.stopPropagation(); onTap(index); } }} />
     </group>
   );
 }

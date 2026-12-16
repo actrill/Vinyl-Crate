@@ -112,3 +112,5 @@
 .btn.small { padding: 6px 10px; font-size: 0.85rem; min-height: 36px; }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.disc-pick { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; width: 100%; justify-content: center; }
+.disc-pick .chip[aria-checked='true'] { background: var(--accent); color: var(--accent-ink, #1b1711); border-color: transparent; }

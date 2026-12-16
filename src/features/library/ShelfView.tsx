@@ -4,6 +4,7 @@ import type { RecordView } from '../../db/records';
 import { useReducedMotion } from '../../state/hooks';
 import { useApp } from '../../state/store';
 import { useImageSrc } from '../../ui/Cover';
+import { FormatBadge } from '../../ui/FormatBadge';
 import { ShelfLine } from '../../ui/ShelfLine';
 import { centerSleevePx, ShelfRow, type ShelfRowHandle } from './ShelfRow';
 
@@ -102,7 +103,7 @@ export const ShelfView = forwardRef<ShelfRowHandle, {
       {caption && centred && (
         <div className="shelf-caption" aria-live="polite">
           <p className="shelf-caption-title ellipsis"><span className="muted">{centred.artist}</span> · {centred.title}</p>
-          <ShelfLine r={centred} compact />
+          <div className="badge-row shelf-caption-meta"><FormatBadge fmt={centred.fmt} /><ShelfLine r={centred} compact /></div>
         </div>
       )}
     </div>

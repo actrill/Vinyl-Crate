@@ -183,3 +183,16 @@ img { display: block; }
 .progress { height: 6px; border-radius: 3px; background: var(--bg-sunken); overflow: hidden; margin-top: 8px; }
 .progress > span { display: block; height: 100%; background: var(--accent); transition: width 0.15s linear; }
 .release-notes-text { white-space: pre-wrap; font-size: 0.9rem; color: var(--text-2); max-height: 40vh; overflow-y: auto; margin: 0; }
+
+/* Format badge: Vinyl LP / 7-inch / CD… */
+.format-badge {
+  display: inline-flex; align-items: center; flex-shrink: 0; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: 0.7rem; font-weight: 600; letter-spacing: 0.02em; line-height: 1; padding: 3px 6px; border-radius: 4px;
+  background: var(--bg-sunken); color: var(--text-2); border: 1px solid var(--line);
+}
+.format-badge.cd { color: var(--text); }
+.format-badge.overlay {
+  position: absolute; left: 6px; bottom: 6px; z-index: 1; pointer-events: none;
+  background: rgba(16, 16, 18, 0.72); color: #f1ece2; border-color: rgba(255, 255, 255, 0.14); backdrop-filter: blur(4px);
+}
+.badge-row { display: flex; align-items: center; gap: 6px; min-width: 0; }

@@ -106,7 +106,7 @@ export function TrackPlayButton({ r, index, title }: { r: RecordView; index: num
         if (playing) pausePreview();
         else if (mine && now.state === 'paused') resumePreview();
         else {
-          const t = playableTracks(r.release?.tracklist).find((x) => x.index === index);
+          const t = playableTracks(r.release?.tracklist, { cd: r.fmt.family === 'cd' }).find((x) => x.index === index);
           if (t) { window.dispatchEvent(new CustomEvent('crate:preview-start')); play(t); }
         }
       }}>

@@ -1,0 +1,95 @@
+import * as THREE from 'three';
+import type { RigSpec } from './rig';
+
+export interface InspectorTextures {
+  rig: RigSpec;
+  front: THREE.Texture;
+  back: THREE.Texture | null;
+  labelA: THREE.Texture;
+  labelB: THREE.Texture;
+  groovesA: { normal: THREE.Texture; aniso: THREE.Texture };
+  groovesB: { normal: THREE.Texture; aniso: THREE.Texture };
+  bump: THREE.Texture;
+  edgeColor: string;
+  backColor: string;
+  /** Inside of a gatefold, a jewel-case booklet or a digipak (left and right panels). */
+  gateLeft?: THREE.Texture | null;
+  gateRight?: THREE.Texture | null;
+  /** Printed face of a CD. */
+  print?: THREE.Texture | null;
+  /** Cover cropped to a cassette J-card or DVD case. */
+  caseCover?: THREE.Texture | null;
+}
+
+/** Lighting that matches the chosen background (null = the default studio light). */
+export interface SceneLight {
+  tint: string;
+  keyColor: string;
+  key: number;
+  ambient: number;
+  env?: THREE.Texture | null;
+}
+
+export type Stage = 'jacket' | 'disc';
+
+/**
+ * The turntable for track previews. RecordScreen writes to this every time
+ * playback changes; the scene animates toward it without re-rendering React.
+ */
+export interface DeckState {
+  active: boolean;
+  /** Which face of the disc is up (A, C… = 'A'). */
+  face: 'A' | 'B';
+  /** Groove position 0–1 (1 = outer edge) the stylus should be at, or null to rest. */
+  u: number | null;
+  /** Stylus on the record (playing) or lifted (paused). */
+  down: boolean;
+  spinning: boolean;
+  /** Pixels at the top of the view kept clear for the YouTube player card. */
+  topInset: number;
+  /** CD player display: track number and elapsed seconds. */
+  track?: number;
+  elapsed?: number;
+}
+
+export const IDLE_DECK: DeckState = { active: false, face: 'A', u: null, down: false, spinning: false, topInset: 0 };
+
+export interface InspectorControls {
+  flip(): void;
+  toggleRecord(): void;
+  /** Back to the starting view: no zoom, pan or rotation. */
+  reset(): void;
+  turn(dir: -1 | 1): void;
+  setGatefold(open: boolean): void;
+  /** Zoom to the label (or a CD's printed face), upright; again to return. */
+  readLabel(on?: boolean): void;
+  wake(): void;
+}
+
+/** All motion lives in this mutable object so gestures never re-render React. */
+export interface Phys {
+  rotX: number; rotY: number; velX: number; velY: number;
+  targetX: number | null; targetY: number | null;
+  zoom: number; zoomTarget: number;
+  /** Camera pan in world units (pinch focal point, two-finger drag, one finger when zoomed). */
+  panX: number; panY: number; panTX: number; panTY: number;
+  pinching: boolean;
+  s: number; sVel: number; sTarget: number;
+  spin: number; spinVel: number; spinTarget: number | null;
+  discFlip: number; discFlipTarget: number;
+  /** Disc tilt when out of the sleeve (1 = tilted, 0 = flat to the camera for reading). */
+  tilt: number;
+  reading: boolean;
+  dragging: boolean;
+  reduced: boolean;
+  invalidate: () => void;
+  deckP: number; armAngle: number; armLift: number; platterOmega: number; platterAngle: number;
+  gate: number; gateTarget: number; gateEnabled: boolean;
+  canTakeOut: boolean;
+  onGate?: (open: boolean) => void;
+  onZoom?: (zoom: number) => void;
+  onFrame?: () => void;
+  /** Screen positions written each frame for hit tests. */
+  screen: { rigX: number; rigY: number; rigW: number; discX: number; discY: number; labelR: number; discR: number };
+  discWorld: THREE.Vector3;
+}
