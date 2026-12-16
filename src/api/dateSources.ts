@@ -27,7 +27,7 @@ function throttled<T>(host: string, fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
-async function getJson<T>(url: string): Promise<T | null> {
+export async function getJson<T>(url: string): Promise<T | null> {
   const host = new URL(url).host;
   for (let attempt = 0; attempt < 3; attempt++) {
     const res = await throttled(host, () => httpGetJson<T>(url, { 'User-Agent': LOOKUP_USER_AGENT, Accept: 'application/json' }));

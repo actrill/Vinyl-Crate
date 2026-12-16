@@ -32,7 +32,9 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, x: number, y: number,
   return y;
 }
 
-export async function drawMockImage(r: MockRecord, kind: 'front' | 'back' | 'labelA' | 'labelB' | 'spread'): Promise<Blob> {
+export type MockImageKind = 'front' | 'back' | 'labelA' | 'labelB' | 'spread' | 'insert1' | 'insert2';
+
+export async function drawMockImage(r: MockRecord, kind: MockImageKind): Promise<Blob> {
   await Promise.all([document.fonts.load('600 64px Jost'), document.fonts.load('400 20px "Source Serif 4"')]).catch(() => undefined);
   const [bg, accent, light] = PALETTES[r.id % PALETTES.length]!;
   const rand = rng(r.id);
@@ -51,6 +53,24 @@ export async function drawMockImage(r: MockRecord, kind: 'front' | 'back' | 'lab
     for (let i = 0; i < 6; i++) { ctx.beginPath(); ctx.arc(1200 + rand() * 600, 250 + rand() * 500, 60 + rand() * 120, 0, Math.PI * 2); ctx.fill(); }
     ctx.globalAlpha = 1; ctx.fillStyle = light; ctx.font = '600 64px Jost, sans-serif'; ctx.fillText(artist, 1070, 920);
     ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(994, 0, 12, 1000);
+    return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('toBlob failed'))), 'image/jpeg', 0.88));
+  }
+
+  if (kind === 'insert1' || kind === 'insert2') {
+    // A printed inner sleeve / insert: lyrics on one side, credits and a photo on the other.
+    ctx.fillStyle = '#f3eee2'; ctx.fillRect(0, 0, 1000, 1000);
+    ctx.fillStyle = '#1e1c19'; ctx.font = '600 52px Jost, sans-serif';
+    ctx.fillText(kind === 'insert1' ? r.title : 'Personnel', 70, 120);
+    ctx.fillStyle = '#5b554b';
+    const cols = kind === 'insert1' ? 2 : 1;
+    for (let col = 0; col < cols; col++) {
+      for (let line = 0; line < 30; line++) ctx.fillRect(70 + col * 450, 190 + line * 24, (cols === 2 ? 380 : 500) - rand() * 120, 9);
+    }
+    if (kind === 'insert2') {
+      ctx.fillStyle = bg; ctx.fillRect(620, 190, 310, 410);
+      ctx.fillStyle = accent; ctx.globalAlpha = 0.8; ctx.beginPath(); ctx.arc(775, 395, 110, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = '#1e1c19'; ctx.font = '400 26px "Source Serif 4", serif'; ctx.fillText(artist, 70, 950);
     return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('toBlob failed'))), 'image/jpeg', 0.88));
   }
 

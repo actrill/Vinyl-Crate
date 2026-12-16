@@ -51,3 +51,18 @@ describe('gatefold image guess', () => {
     expect(guessImage([sq('primary', 0), sq('secondary', 1)], 'gatefoldSpread')).toBeUndefined();
   });
 });
+
+describe('gatefold eligibility', () => {
+  it('follows Discogs, or a tagged inside image', async () => {
+    const { gatefoldState } = await import('./gatefold');
+    expect(gatefoldState(true, undefined, true)).toEqual({ eligible: true, canOpen: true, needsImage: false });
+    expect(gatefoldState(true, undefined, false)).toEqual({ eligible: true, canOpen: false, needsImage: true });
+    expect(gatefoldState(false, undefined, true)).toEqual({ eligible: true, canOpen: true, needsImage: false });
+    expect(gatefoldState(false, undefined, false)).toEqual({ eligible: false, canOpen: false, needsImage: false });
+  });
+  it('your own mark wins either way', async () => {
+    const { gatefoldState } = await import('./gatefold');
+    expect(gatefoldState(false, true, false)).toEqual({ eligible: true, canOpen: false, needsImage: true });
+    expect(gatefoldState(true, false, true).eligible).toBe(false);
+  });
+});

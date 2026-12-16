@@ -99,7 +99,7 @@ export async function cacheImage(url: string, size: ImageSize = 'thumb'): Promis
   if (existing) return existing;
   if (inflight.has(key)) return inflight.get(key)!;
   const job = (async () => {
-    if (!fetcher) return null;
+    if (!fetcher || url.startsWith('photo:')) return null;
     try {
       const original = await fetcher(url);
       const [full, thumb] = await Promise.all([resize(original, MAX.full), resize(original, MAX.thumb)]);
@@ -117,6 +117,28 @@ export async function cacheImage(url: string, size: ImageSize = 'thumb'): Promis
   return job;
 }
 
+/** Keep one of your photos (both sizes) on the phone. Returns its `photo:` URL for the image tags. */
+export async function saveLocalPhoto(blob: Blob): Promise<string> {
+  const url = `photo:${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  const [full, thumb] = await Promise.all([resize(blob, MAX.full), resize(blob, MAX.thumb)]);
+  await store(keyFor(url, 'full'), full, false);
+  await store(keyFor(url, 'thumb'), thumb, false);
+  return url;
+}
+
+export async function deleteLocalPhoto(url: string): Promise<void> {
+  if (!url.startsWith('photo:')) return;
+  for (const size of ['full', 'thumb'] as const) {
+    const key = keyFor(url, size);
+    const row = await db.images.get(key);
+    const u = objectUrls.get(key);
+    if (u?.startsWith('blob:')) URL.revokeObjectURL(u);
+    objectUrls.delete(key);
+    if (row?.path) { try { await Filesystem.deleteFile({ path: row.path, directory: Directory.Data }); } catch { /* gone */ } }
+    await db.images.delete(key);
+  }
+}
+
 /** Local src if cached, without downloading. */
 export function cachedImage(url: string, size: ImageSize): Promise<string | null> {
   return url ? srcFromRow(keyFor(url, size)) : Promise.resolve(null);
@@ -129,11 +151,13 @@ export async function imageCacheSize(): Promise<{ count: number; bytes: number }
   return { count, bytes };
 }
 
+/** Clear downloaded images. Your own photos are kept: they exist nowhere else. */
 export async function clearImageCache(): Promise<void> {
-  for (const u of objectUrls.values()) if (u.startsWith('blob:')) URL.revokeObjectURL(u);
-  objectUrls.clear();
-  await db.images.clear();
+  const isPhoto = (key: string) => /^(full|thumb):photo:/.test(key);
+  for (const [k, u] of objectUrls) if (!isPhoto(k)) { if (u.startsWith('blob:')) URL.revokeObjectURL(u); objectUrls.delete(k); }
+  const rows = await db.images.filter((r) => !isPhoto(r.key)).toArray();
   if (native) {
-    try { await Filesystem.rmdir({ path: DIR, directory: Directory.Data, recursive: true }); } catch { /* already gone */ }
+    for (const r of rows) if (r.path) { try { await Filesystem.deleteFile({ path: r.path, directory: Directory.Data }); } catch { /* gone */ } }
   }
+  await db.images.bulkDelete(rows.map((r) => r.key));
 }

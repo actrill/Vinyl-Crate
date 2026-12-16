@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import type { RecordView } from '../../db/records';
 import { imageForRole } from '../../db/records';
-import { isGatefold } from '../../lib/gatefold';
+import { gatefoldState, isGatefold } from '../../lib/gatefold';
 import { cacheImage, cachedImage } from '../../lib/imageCache';
 import type { InspectorTextures } from '../inspector/Inspector';
 import { CD } from '../inspector/geometry';
@@ -64,7 +64,7 @@ function faceTextures(r: RecordView, rig: RigSpec, imgs: { a: ImageBitmap | null
  */
 export function useRecordTextures(r: RecordView | undefined, baseColor: string | null, disc = 1, detail = false): InspectorTextures | null {
   const [tex, setTex] = useState<InspectorTextures | null>(null);
-  const roleKey = JSON.stringify(r?.local?.imageRoles ?? {});
+  const roleKey = JSON.stringify([r?.local?.imageRoles ?? {}, (r?.local?.extraImages ?? []).map((x) => [x.url, x.role])]);
   const releaseKey = r?.release ? r.releaseId : 0;
   const fmtKey = r ? `${r.fmt.kind}-${r.fmt.packaging}` : '';
 
@@ -99,7 +99,8 @@ export function useRecordTextures(r: RecordView | undefined, baseColor: string |
       made = m;
       for (const b of [front, back, faces.a, faces.b]) b?.close();
       // Inside panels: a gatefold LP, or the inside of a CD booklet or digipak (cached like the covers).
-      const inside = rig.packaging === 'jewel' || rig.packaging === 'digipak' || (rig.packaging === 'jacket' && (isGatefold(r.release?.formats, r.release?.notes) || !!r.local?.gatefold));
+      const tagged = (['gatefoldLeft', 'gatefoldRight', 'gatefoldSpread'] as const).some((role) => !!imageForRole(r.release, r.local, role));
+      const inside = rig.packaging === 'jewel' || rig.packaging === 'digipak' || (rig.packaging === 'jacket' && gatefoldState(isGatefold(r.release?.formats, r.release?.notes), r.local?.gatefold, tagged).canOpen);
       if (inside) {
         const [left = null, right = null, spread = null] = await Promise.all(
           (['gatefoldLeft', 'gatefoldRight', 'gatefoldSpread'] as const).map(async (role) => loadBitmap(await localSrc(imageForRole(r.release, r.local, role)))),

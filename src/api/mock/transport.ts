@@ -3,7 +3,7 @@ import type {
   DiscogsArtistRef, DiscogsCollectionItem, DiscogsImage, DiscogsRelease, DiscogsSearchPage, DiscogsSearchResult, DiscogsTrack, DiscogsVideo,
 } from '../types';
 import { MOCK_FIELDS, MOCK_FOLDERS, MOCK_RECORDS, type MockRecord } from './data';
-import { drawMockImage } from './images';
+import { drawMockImage, type MockImageKind } from './images';
 
 const MOCK_USER = 'demo';
 const CONDITIONS: Array<[string, number]> = [
@@ -217,11 +217,12 @@ export const mockTransport: Transport = {
     return notFound();
   },
   async getBinary(url) {
-    const m = url.match(/^mock:\/\/img\/(\d+)\/(\w+)$/);
+    // caa_… images stand in for Cover Art Archive results in the demo.
+    const m = url.match(/^mock:\/\/img\/(\d+)\/(?:caa_)?(\w+)$/);
     if (!m) throw new Error('Unknown mock image');
     const r = MOCK_RECORDS.find((x) => x.id === Number(m[1]));
     if (!r) throw new Error('Unknown mock image');
-    return drawMockImage(r, m[2] as 'front' | 'back' | 'labelA' | 'labelB' | 'spread');
+    return drawMockImage(r, m[2] as MockImageKind);
   },
 };
 

@@ -16,6 +16,8 @@ import { AssignImagesSheet } from './AssignImagesSheet';
 import { DetailsSheet } from './DetailsSheet';
 import { useRecordTextures } from './useRecordTextures';
 import { discList } from '../../lib/media';
+import { gatefoldState, isGatefold } from '../../lib/gatefold';
+import { imageForRole } from '../../db/records';
 import { useBackground } from '../scene/backgrounds';
 import { selectDesk } from '../scene/desks';
 import { resolveEquipment } from '../equipment/catalogue';
@@ -113,6 +115,10 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
   const noun = isCd ? 'disc' : 'record';
   // Only when the release is a gatefold AND an inside image exists.
   const hasGate = !!(tex?.gateLeft || tex?.gateRight);
+  const gate = r ? gatefoldState(
+    isGatefold(r.release?.formats, r.release?.notes), r.local?.gatefold,
+    (['gatefoldLeft', 'gatefoldRight', 'gatefoldSpread'] as const).some((role) => !!imageForRole(r.release, r.local, role)),
+  ) : null;
   useEffect(() => { if (!tex) setReady(false); }, [tex]);
   const onReady = useCallback(() => setReady(true), []);
   // The sheet would cover the video: pause YouTube rather than play it hidden.
@@ -148,7 +154,7 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
         <button className="icon-btn raised" onClick={back} aria-label="Back"><ArrowLeft size={22} aria-hidden /></button>
         <div className="grow" />
         {!r.browse && (
-          <button className="icon-btn raised" onClick={() => setAssignOpen(true)} aria-label="Assign images: choose front, back and label images">
+          <button className="icon-btn raised" onClick={() => setAssignOpen(true)} aria-label="Images: tag them, find more, or add a photo">
             <Images size={22} aria-hidden />
           </button>
         )}
@@ -185,6 +191,9 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
             <button className="icon-btn raised" onClick={() => controls.current?.turn(-1)} aria-label="Turn left"><RotateCcw size={20} aria-hidden /></button>
             <button className="icon-btn raised" onClick={() => controls.current?.turn(1)} aria-label="Turn right"><RotateCw size={20} aria-hidden /></button>
           </div>
+        )}
+        {!r.browse && r.fmt.family === 'vinyl' && gate?.needsImage && stage === 'jacket' && (
+          <p className="inside-prompt">No inside image yet. <button onClick={() => setAssignOpen(true)}>Find one or add a photo</button></p>
         )}
         {hasGate && stage === 'jacket' && (
           <button className="btn" aria-pressed={gateOpen} onClick={() => { controls.current?.setGatefold(!gateOpen); setGateOpen(!gateOpen); }}>

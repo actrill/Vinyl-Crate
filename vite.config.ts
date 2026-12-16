@@ -44,7 +44,7 @@ export default defineConfig({
         headers: { 'User-Agent': UA },
       },
       // Other services used by previews, dates and updates (see src/api/http.ts).
-      ...Object.fromEntries(['api.github.com', 'musicbrainz.org', 'www.wikidata.org', 'itunes.apple.com', 'www.googleapis.com'].map((host) => [
+      ...Object.fromEntries(['api.github.com', 'musicbrainz.org', 'www.wikidata.org', 'itunes.apple.com', 'www.googleapis.com', 'coverartarchive.org'].map((host) => [
         `/ext/${host}`,
         { target: `https://${host}`, changeOrigin: true, rewrite: (p: string) => p.replace(`/ext/${host}`, ''), headers: { 'User-Agent': UA } },
       ])),
