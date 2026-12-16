@@ -1,0 +1,195 @@
+{
+  "cafe": [
+    {
+      "id": "comfy_cafe",
+      "file": "cafe-comfy_cafe.webp",
+      "env": "cafe-comfy_cafe-env.jpg",
+      "tint": "#9e9c9a",
+      "name": "Comfy Café",
+      "authors": [
+        "Sergej Majboroda"
+      ],
+      "source": "https://polyhaven.com/a/comfy_cafe",
+      "license": "CC0 1.0",
+      "yaw": -58,
+      "pitch": -12,
+      "fov": 90
+    },
+    {
+      "id": "warm_restaurant_night",
+      "file": "cafe-warm_restaurant_night.webp",
+      "env": "cafe-warm_restaurant_night-env.jpg",
+      "tint": "#b57b30",
+      "name": "Warm Restaurant Night",
+      "authors": [
+        "Greg Zaal",
+        "Jarod Guest"
+      ],
+      "source": "https://polyhaven.com/a/warm_restaurant_night",
+      "license": "CC0 1.0",
+      "yaw": -42,
+      "pitch": -8,
+      "fov": 90
+    }
+  ],
+  "bookstore": [
+    {
+      "id": "decor_shop",
+      "file": "bookstore-decor_shop.webp",
+      "env": "bookstore-decor_shop-env.jpg",
+      "tint": "#9b8d7e",
+      "name": "Decor Shop",
+      "authors": [
+        "Sergej Majboroda"
+      ],
+      "source": "https://polyhaven.com/a/decor_shop",
+      "license": "CC0 1.0",
+      "yaw": 97,
+      "pitch": -12,
+      "fov": 90
+    },
+    {
+      "id": "witsand_woolshop",
+      "file": "bookstore-witsand_woolshop.webp",
+      "env": "bookstore-witsand_woolshop-env.jpg",
+      "tint": "#9d9686",
+      "name": "Witsand Woolshop",
+      "authors": [
+        "Jenelle van Heerden"
+      ],
+      "source": "https://polyhaven.com/a/witsand_woolshop",
+      "license": "CC0 1.0",
+      "yaw": -93,
+      "pitch": -12,
+      "fov": 90
+    }
+  ],
+  "warehouse": [
+    {
+      "id": "empty_warehouse_01",
+      "file": "warehouse-empty_warehouse_01.webp",
+      "env": "warehouse-empty_warehouse_01-env.jpg",
+      "tint": "#868276",
+      "name": "Empty Warehouse 01",
+      "authors": [
+        "Sergej Majboroda"
+      ],
+      "source": "https://polyhaven.com/a/empty_warehouse_01",
+      "license": "CC0 1.0",
+      "yaw": 112,
+      "pitch": -8,
+      "fov": 90
+    },
+    {
+      "id": "old_bus_depot",
+      "file": "warehouse-old_bus_depot.webp",
+      "env": "warehouse-old_bus_depot-env.jpg",
+      "tint": "#8a7c60",
+      "name": "Old Bus Depot",
+      "authors": [
+        "Sergej Majboroda"
+      ],
+      "source": "https://polyhaven.com/a/old_bus_depot",
+      "license": "CC0 1.0",
+      "yaw": -112,
+      "pitch": -8,
+      "fov": 90
+    }
+  ],
+  "livingroom": [
+    {
+      "id": "lythwood_lounge",
+      "file": "livingroom-lythwood_lounge.webp",
+      "env": "livingroom-lythwood_lounge-env.jpg",
+      "tint": "#c2a964",
+      "name": "Lythwood Lounge",
+      "authors": [
+        "Greg Zaal"
+      ],
+      "source": "https://polyhaven.com/a/lythwood_lounge",
+      "license": "CC0 1.0",
+      "yaw": -140,
+      "pitch": -12,
+      "fov": 90
+    },
+    {
+      "id": "wooden_lounge",
+      "file": "livingroom-wooden_lounge.webp",
+      "env": "livingroom-wooden_lounge-env.jpg",
+      "tint": "#ab9066",
+      "name": "Wooden Lounge",
+      "authors": [
+        "Greg Zaal"
+      ],
+      "source": "https://polyhaven.com/a/wooden_lounge",
+      "license": "CC0 1.0",
+      "yaw": 15,
+      "pitch": -10,
+      "fov": 90
+    }
+  ],
+  "study": [
+    {
+      "id": "poly_haven_studio",
+      "file": "study-poly_haven_studio.webp",
+      "env": "study-poly_haven_studio-env.jpg",
+      "tint": "#998676",
+      "name": "Poly Haven Studio",
+      "authors": [
+        "Greg Zaal"
+      ],
+      "source": "https://polyhaven.com/a/poly_haven_studio",
+      "license": "CC0 1.0",
+      "yaw": -125,
+      "pitch": -12,
+      "fov": 90
+    },
+    {
+      "id": "lythwood_room",
+      "file": "study-lythwood_room.webp",
+      "env": "study-lythwood_room-env.jpg",
+      "tint": "#aa8f65",
+      "name": "Lythwood Room",
+      "authors": [
+        "Greg Zaal"
+      ],
+      "source": "https://polyhaven.com/a/lythwood_room",
+      "license": "CC0 1.0",
+      "yaw": -55,
+      "pitch": -12,
+      "fov": 90
+    }
+  ],
+  "christmas": [
+    {
+      "id": "christmas_photo_studio_04",
+      "file": "christmas-christmas_photo_studio_04.webp",
+      "env": "christmas-christmas_photo_studio_04-env.jpg",
+      "tint": "#908b84",
+      "name": "Christmas Photo Studio 04",
+      "authors": [
+        "Sergej Majboroda"
+      ],
+      "source": "https://polyhaven.com/a/christmas_photo_studio_04",
+      "license": "CC0 1.0",
+      "yaw": -158,
+      "pitch": -12,
+      "fov": 90
+    },
+    {
+      "id": "christmas_photo_studio_01",
+      "file": "christmas-christmas_photo_studio_01.webp",
+      "env": "christmas-christmas_photo_studio_01-env.jpg",
+      "tint": "#bb916e",
+      "name": "Christmas Photo Studio 01",
+      "authors": [
+        "Sergej Majboroda"
+      ],
+      "source": "https://polyhaven.com/a/christmas_photo_studio_01",
+      "license": "CC0 1.0",
+      "yaw": 18,
+      "pitch": -12,
+      "fov": 90
+    }
+  ]
+}

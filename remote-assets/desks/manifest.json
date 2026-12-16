@@ -1,0 +1,96 @@
+{
+  "oak": {
+    "id": "oak_veneer_01",
+    "name": "Oak Veneer 01",
+    "authors": [
+      "Jenelle van Heerden"
+    ],
+    "source": "https://polyhaven.com/a/oak_veneer_01",
+    "license": "CC0 1.0",
+    "files": {
+      "diff": "oak-diff.webp",
+      "nor": "oak-nor.webp",
+      "rough": "oak-rough.webp"
+    },
+    "tileMetres": 1.83
+  },
+  "walnut": {
+    "id": "american_walnut_veneer",
+    "name": "American Walnut Veneer",
+    "authors": [
+      "Jenelle van Heerden"
+    ],
+    "source": "https://polyhaven.com/a/american_walnut_veneer",
+    "license": "CC0 1.0",
+    "files": {
+      "diff": "walnut-diff.webp",
+      "nor": "walnut-nor.webp",
+      "rough": "walnut-rough.webp"
+    },
+    "tileMetres": 1.0
+  },
+  "darkwood": {
+    "id": "dark_wood",
+    "name": "Dark Wood",
+    "authors": [
+      "Dario Barresi",
+      "Dimitrios Savva",
+      "Rico Cilliers"
+    ],
+    "source": "https://polyhaven.com/a/dark_wood",
+    "license": "CC0 1.0",
+    "files": {
+      "diff": "darkwood-diff.webp",
+      "nor": "darkwood-nor.webp",
+      "rough": "darkwood-rough.webp"
+    },
+    "tileMetres": 2.0
+  },
+  "reclaimed": {
+    "id": "weathered_planks",
+    "name": "Weathered Planks",
+    "authors": [
+      "Dario Barresi",
+      "Dimitrios Savva"
+    ],
+    "source": "https://polyhaven.com/a/weathered_planks",
+    "license": "CC0 1.0",
+    "files": {
+      "diff": "reclaimed-diff.webp",
+      "nor": "reclaimed-nor.webp",
+      "rough": "reclaimed-rough.webp"
+    },
+    "tileMetres": 2.0
+  },
+  "counter": {
+    "id": "wood_table_worn",
+    "name": "Wood Table Worn",
+    "authors": [
+      "Dimitrios Savva",
+      "Rico Cilliers"
+    ],
+    "source": "https://polyhaven.com/a/wood_table_worn",
+    "license": "CC0 1.0",
+    "files": {
+      "diff": "counter-diff.webp",
+      "nor": "counter-nor.webp",
+      "rough": "counter-rough.webp"
+    },
+    "tileMetres": 0.55
+  },
+  "marble": {
+    "id": "marble_01",
+    "name": "Marble 01",
+    "authors": [
+      "Rob Tuytel"
+    ],
+    "source": "https://polyhaven.com/a/marble_01",
+    "license": "CC0 1.0",
+    "files": {
+      "diff": "marble-diff.webp",
+      "nor": "marble-nor.webp",
+      "rough": "marble-rough.webp"
+    },
+    "tileMetres": 1.5
+  }
+}

@@ -16,6 +16,7 @@ import { AssignImagesSheet } from './AssignImagesSheet';
 import { DetailsSheet } from './DetailsSheet';
 import { useRecordTextures } from './useRecordTextures';
 import { discList } from '../../lib/media';
+import { useBackground } from '../scene/backgrounds';
 import './record.css';
 
 const LINER_BG = '#ECE5D5';
@@ -24,6 +25,8 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
   const r = view ?? lib.byInstance.get(instanceId);
   const back = useApp((s) => s.back);
   const theme = useApp((s) => s.settings.theme);
+  const bgId = useApp((s) => s.settings.background);
+  const bg = useBackground(bgId);
   const reduced = useReducedMotion();
   const [raw, setRaw] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -116,8 +119,8 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
     );
   }
 
-  const bg = theme === 'light' ? '#E9E2D2' : '#2A2D31';
-  const accent = accessibleAccent(raw, bg, theme === 'light' ? '#7A5A1A' : BRASS);
+  const surface = theme === 'light' ? '#E9E2D2' : '#2A2D31';
+  const accent = accessibleAccent(raw, surface, theme === 'light' ? '#7A5A1A' : BRASS);
   const linerAccent = accessibleAccent(raw, LINER_BG, '#7A5A1A');
   const side = box ? FIT * Math.min(box.w, box.h) : 0;
 
@@ -127,6 +130,7 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
       style={{ '--accent': accent, '--liner-accent': linerAccent, '--glow': raw ?? BRASS } as React.CSSProperties}
       initial={{ opacity: 0.6 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
     >
+      {bg.url && <div className="scene-bg" style={{ backgroundImage: `url(${bg.url})` }} aria-hidden />}
       <div className="record-glow" aria-hidden />
       <header className="record-top">
         <button className="icon-btn raised" onClick={back} aria-label="Back"><ArrowLeft size={22} aria-hidden /></button>
@@ -139,7 +143,7 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
       </header>
 
       <div className="stage-area" ref={area}>
-        {tex && <Inspector tex={tex} light={theme === 'light'} reduced={reduced} controlsRef={controls} deck={deck} onStage={(st) => { setStage(st); if (st === 'jacket') setDiscSide('A'); if (st === 'disc') setGateOpen(false); }} onReady={onReady} onGate={setGateOpen} onZoom={onZoom} />}
+        {tex && <Inspector tex={tex} light={theme === 'light'} reduced={reduced} controlsRef={controls} deck={deck} onStage={(st) => { setStage(st); if (st === 'jacket') setDiscSide('A'); if (st === 'disc') setGateOpen(false); }} onReady={onReady} onGate={setGateOpen} onZoom={onZoom} scene={bg.light} />}
         {now && showCard && <div ref={cardRef} className="preview-card-wrap"><PreviewCard now={now} demo={isMockUser(username ?? "")} /></div>}
         {box && (
           <motion.div

@@ -16,7 +16,9 @@ export type Route =
   | { name: 'anniversaries' }
   | { name: 'sortNames' }
   | { name: 'moods' }
-  | { name: 'dates' };
+  | { name: 'dates' }
+  | { name: 'equipment' }
+  | { name: 'about' };
 
 export type Tab = 'library' | 'browse' | 'search' | 'settings';
 
@@ -53,7 +55,7 @@ export function makeClient(username: string, token: string): DiscogsClient {
 
 export const useApp = create<AppState>((set, get) => ({
   ready: false,
-  settings: { username: null, token: null, theme: 'dark', reminders: DEFAULT_REMINDERS, view: 'grid', githubToken: null, youtubeKey: null, snippet: 60 },
+  settings: { username: null, token: null, theme: 'dark', reminders: DEFAULT_REMINDERS, view: 'grid', githubToken: null, youtubeKey: null, snippet: 60, background: 'none', desk: 'match', turntable: null, cdPlayer: null },
   client: null,
   sync: { phase: 'idle', done: 0, total: 0 },
   stack: [{ name: 'library' }],

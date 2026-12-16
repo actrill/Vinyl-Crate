@@ -1,4 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks';
+import { BACKGROUNDS, DESKS, saveBackground, saveDesk } from '../../state/settings';
+import { BACKGROUND_LABELS } from '../scene/backgrounds';
+import { DESK_LABELS, selectDesk } from '../scene/desks';
+import { equipmentSummary } from '../equipment/catalogue';
 import { ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import { clearSyncedData, db } from '../../db/db';
@@ -147,6 +151,29 @@ export function SettingsScreen({ lib }: { lib: Library }) {
             ))}
           </div>
         </div>
+        <div className="setting-block">
+          <p>Background</p>
+          <p className="small muted">A photo behind the record. Each downloads the first time you pick it (about 20 KB).</p>
+          <div className="chip-wrap" role="radiogroup" aria-label="Background">
+            {BACKGROUNDS.map((b) => (
+              <button key={b} className="chip" role="radio" aria-checked={settings.background === b}
+                onClick={() => { useApp.getState().patchSettings({ background: b }); void saveBackground(b); }}>{BACKGROUND_LABELS[b]}</button>
+            ))}
+          </div>
+        </div>
+        <div className="setting-block">
+          <p>Desk</p>
+          <p className="small muted">The surface your turntable and CD player sit on.{settings.desk === 'match' ? ` Now: ${selectDesk('match', settings.background).label}.` : ''}</p>
+          <div className="chip-wrap" role="radiogroup" aria-label="Desk">
+            {DESKS.map((d) => (
+              <button key={d} className="chip" role="radio" aria-checked={settings.desk === d}
+                onClick={() => { useApp.getState().patchSettings({ desk: d }); void saveDesk(d); }}>{DESK_LABELS[d]}</button>
+            ))}
+          </div>
+        </div>
+        <button className="list-button setting-row" onClick={() => navigate({ name: 'equipment' })}>
+          <span className="grow"><p>My equipment</p><p className="small muted">{equipmentSummary(settings.turntable, settings.cdPlayer)}</p></span><ChevronRight size={20} aria-hidden />
+        </button>
       </div>
 
       <Previews />
@@ -158,6 +185,12 @@ export function SettingsScreen({ lib }: { lib: Library }) {
       </div>
 
       <AppUpdates />
+
+      <div className="card">
+        <button className="list-button setting-row" onClick={() => navigate({ name: 'about' })}>
+          <span className="grow"><p>About and credits</p><p className="small muted">Version, photo and texture credits, data sources</p></span><ChevronRight size={20} aria-hidden />
+        </button>
+      </div>
 
       <p className="small muted about">Crate reads your collection from Discogs and never changes it. Data provided by Discogs.</p>
     </div>
