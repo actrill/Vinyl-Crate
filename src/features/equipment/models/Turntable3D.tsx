@@ -244,15 +244,7 @@ export function Turntable3D({ model, refs, rpm45 }: { model: EquipmentModel; ref
         </group>
       )}
 
-      {/* Dust cover, propped open on its hinges. */}
-      {feat.dustCover && style !== 'suitcase' && (
-        <group position={[0, plinthTop + 14, -l.d / 2 - 4]} rotation={[-1.3, 0, 0]}>
-          <mesh position={[0, 30, l.d / 2]} renderOrder={2}>
-            <boxGeometry args={[l.w - 4, 60, l.d - 6]} />
-            <meshPhysicalMaterial color="#dfe3e8" roughness={0.05} transparent opacity={0.07} clearcoat={1} depthWrite={false} envMapIntensity={0.6} />
-          </mesh>
-        </group>
-      )}
+      {/* The dust cover itself is left off (it hid the background and cut off at the top of the view); the hinges stay. */}
     </group>
   );
 }

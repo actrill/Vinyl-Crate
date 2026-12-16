@@ -5,7 +5,7 @@
       "file": "cafe-comfy_cafe.webp",
       "env": "cafe-comfy_cafe-env.jpg",
       "tint": "#9e9c9a",
-      "name": "Comfy Café",
+      "name": "Comfy Caf\u00e9",
       "authors": [
         "Sergej Majboroda"
       ],
@@ -13,22 +13,6 @@
       "license": "CC0 1.0",
       "yaw": -58,
       "pitch": -12,
-      "fov": 90
-    },
-    {
-      "id": "warm_restaurant_night",
-      "file": "cafe-warm_restaurant_night.webp",
-      "env": "cafe-warm_restaurant_night-env.jpg",
-      "tint": "#b57b30",
-      "name": "Warm Restaurant Night",
-      "authors": [
-        "Greg Zaal",
-        "Jarod Guest"
-      ],
-      "source": "https://polyhaven.com/a/warm_restaurant_night",
-      "license": "CC0 1.0",
-      "yaw": -42,
-      "pitch": -8,
       "fov": 90
     }
   ],
@@ -45,21 +29,6 @@
       "source": "https://polyhaven.com/a/decor_shop",
       "license": "CC0 1.0",
       "yaw": 97,
-      "pitch": -12,
-      "fov": 90
-    },
-    {
-      "id": "witsand_woolshop",
-      "file": "bookstore-witsand_woolshop.webp",
-      "env": "bookstore-witsand_woolshop-env.jpg",
-      "tint": "#9d9686",
-      "name": "Witsand Woolshop",
-      "authors": [
-        "Jenelle van Heerden"
-      ],
-      "source": "https://polyhaven.com/a/witsand_woolshop",
-      "license": "CC0 1.0",
-      "yaw": -93,
       "pitch": -12,
       "fov": 90
     }
@@ -79,21 +48,6 @@
       "yaw": 112,
       "pitch": -8,
       "fov": 90
-    },
-    {
-      "id": "old_bus_depot",
-      "file": "warehouse-old_bus_depot.webp",
-      "env": "warehouse-old_bus_depot-env.jpg",
-      "tint": "#8a7c60",
-      "name": "Old Bus Depot",
-      "authors": [
-        "Sergej Majboroda"
-      ],
-      "source": "https://polyhaven.com/a/old_bus_depot",
-      "license": "CC0 1.0",
-      "yaw": -112,
-      "pitch": -8,
-      "fov": 90
     }
   ],
   "livingroom": [
@@ -110,21 +64,6 @@
       "license": "CC0 1.0",
       "yaw": -140,
       "pitch": -12,
-      "fov": 90
-    },
-    {
-      "id": "wooden_lounge",
-      "file": "livingroom-wooden_lounge.webp",
-      "env": "livingroom-wooden_lounge-env.jpg",
-      "tint": "#ab9066",
-      "name": "Wooden Lounge",
-      "authors": [
-        "Greg Zaal"
-      ],
-      "source": "https://polyhaven.com/a/wooden_lounge",
-      "license": "CC0 1.0",
-      "yaw": 15,
-      "pitch": -10,
       "fov": 90
     }
   ],
@@ -143,21 +82,6 @@
       "yaw": -125,
       "pitch": -12,
       "fov": 90
-    },
-    {
-      "id": "lythwood_room",
-      "file": "study-lythwood_room.webp",
-      "env": "study-lythwood_room-env.jpg",
-      "tint": "#aa8f65",
-      "name": "Lythwood Room",
-      "authors": [
-        "Greg Zaal"
-      ],
-      "source": "https://polyhaven.com/a/lythwood_room",
-      "license": "CC0 1.0",
-      "yaw": -55,
-      "pitch": -12,
-      "fov": 90
     }
   ],
   "christmas": [
@@ -173,21 +97,6 @@
       "source": "https://polyhaven.com/a/christmas_photo_studio_04",
       "license": "CC0 1.0",
       "yaw": -158,
-      "pitch": -12,
-      "fov": 90
-    },
-    {
-      "id": "christmas_photo_studio_01",
-      "file": "christmas-christmas_photo_studio_01.webp",
-      "env": "christmas-christmas_photo_studio_01-env.jpg",
-      "tint": "#bb916e",
-      "name": "Christmas Photo Studio 01",
-      "authors": [
-        "Sergej Majboroda"
-      ],
-      "source": "https://polyhaven.com/a/christmas_photo_studio_01",
-      "license": "CC0 1.0",
-      "yaw": 18,
       "pitch": -12,
       "fov": 90
     }
