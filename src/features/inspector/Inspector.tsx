@@ -61,6 +61,8 @@ export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEm
     screen: { rigX: 0, rigY: 0, rigW: 0, discX: 0, discY: 0, labelR: 0, discR: 0 },
     discWorld: new THREE.Vector3(),
   });
+  // Dev builds only: lets browser tests find the label on screen.
+  if (import.meta.env.DEV) (window as unknown as { __inspector?: Phys }).__inspector = phys.current;
   phys.current.onGate = onGate;
   phys.current.onZoom = onZoom;
   phys.current.reduced = reduced;

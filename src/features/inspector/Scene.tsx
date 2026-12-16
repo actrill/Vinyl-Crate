@@ -294,6 +294,7 @@ export function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck, light 
     const camDist = (cameraDistance(size.width, size.height, fit) / p.zoom) * (1 + 0.85 * g);
     camera.position.set(p.panX, p.panY, camDist);
     camera.lookAt(p.panX, p.panY, 0);
+    camera.updateMatrixWorld();
 
     const kind = spec.packaging;
     const cdHinged = kind === 'jewel' || kind === 'digipak';
