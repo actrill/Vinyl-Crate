@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { ArrowDownToLine, ArrowLeft, BookOpen, Disc3, Images, LocateFixed, RefreshCw, RotateCcw, RotateCw, ScanText, Undo2 } from 'lucide-react';
+import { ArrowDownToLine, ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Disc3, FileText, Images, LocateFixed, RefreshCw, RotateCcw, RotateCw, ScanText, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Library, RecordView } from '../../db/records';
 import { accessibleAccent, BRASS, extractDominantColor } from '../../lib/color';
@@ -14,10 +14,11 @@ import { isYouTube, NowPlayingBar, PreviewCard } from '../previews/PreviewUI';
 import { pausePreview, stopPreview, usePlayer } from '../previews/player';
 import { AssignImagesSheet } from './AssignImagesSheet';
 import { DetailsSheet } from './DetailsSheet';
-import { useRecordTextures } from './useRecordTextures';
+import { useInsertTextures, useRecordTextures } from './useRecordTextures';
+import { insertSheets, sheetLabel } from '../../lib/inserts';
 import { discList } from '../../lib/media';
 import { gatefoldState, isGatefold } from '../../lib/gatefold';
-import { imageForRole } from '../../db/records';
+import { imageForRole, insertImages } from '../../db/records';
 import { useBackground } from '../scene/backgrounds';
 import { selectDesk } from '../scene/desks';
 import { resolveEquipment } from '../equipment/catalogue';
@@ -108,7 +109,16 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
     return () => ro.disconnect();
   }, []);
 
-  const tex = useRecordTextures(r, raw, disc, zoomed > 1.8);
+  const baseTex = useRecordTextures(r, raw, disc, zoomed > 1.8);
+  // Inserts: images tagged Insert, paired front/back; a CD's are a booklet.
+  const sheets = useMemo(() => (r ? insertSheets(insertImages(r.release, r.local)) : []), [r]);
+  const [insertOut, setInsertOut] = useState(false);
+  const [sheet, setSheet] = useState(0);
+  const insertTex = useInsertTextures(sheets[Math.min(sheet, sheets.length - 1)] ?? null, (r?.releaseId ?? 0) + 40 + sheet);
+  const tex = useMemo(() => (baseTex ? { ...baseTex, insertFront: insertTex?.front ?? null, insertBack: insertTex?.back ?? null } : null), [baseTex, insertTex]);
+  const canInsert = sheets.length > 0 && (tex?.rig.packaging === 'jacket' || tex?.rig.family === 'cd');
+  const pageTo = (i: number) => { setSheet(i); controls.current?.pageInsert(); };
+  const putInsertBack = () => { setInsertOut(false); controls.current?.showInsert(false); };
   const onZoom = useCallback((z: number) => setZoomed(z), []);
   const discs = r ? discList(r.fmt) : [];
   const canTakeOut = tex?.rig.canTakeOut ?? true;
@@ -184,6 +194,17 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
           {now ? <NowPlayingBar now={now} artist={r.artist} /> : <p className="deck-hint">{isCd ? 'Choose a track in the tracklist to play it.' : 'Choose a track in the tracklist to drop the needle.'}</p>}
           <button className="btn" onClick={() => { stopPreview(); setDeckOn(false); }}><Undo2 size={18} aria-hidden /> Lift off</button>
         </div>
+      ) : insertOut ? (
+        <div className="inspector-controls" role="toolbar" aria-label="Insert">
+          <div className="turn-row insert-pager">
+            {sheets.length > 1 && <button className="icon-btn raised" onClick={() => pageTo((sheet - 1 + sheets.length) % sheets.length)} aria-label={isCd ? 'Previous pages' : 'Previous insert'}><ChevronLeft size={22} aria-hidden /></button>}
+            <span className="insert-label" aria-live="polite">{sheetLabel(Math.min(sheet, sheets.length - 1), sheets, isCd)}</span>
+            {sheets.length > 1 && <button className="icon-btn raised" onClick={() => pageTo((sheet + 1) % sheets.length)} aria-label={isCd ? 'Next pages' : 'Next insert'}><ChevronRight size={22} aria-hidden /></button>}
+            {zoomed > 1.02 && <button className="icon-btn raised" onClick={() => controls.current?.reset()} aria-label="Reset the view"><LocateFixed size={20} aria-hidden /></button>}
+          </div>
+          <button className="btn" onClick={() => controls.current?.flip()}><RefreshCw size={18} aria-hidden /> Turn over</button>
+          <button className="btn primary" onClick={putInsertBack}><Undo2 size={18} aria-hidden /> Put back</button>
+        </div>
       ) : (
       <div className="inspector-controls" role="toolbar" aria-label="Inspect the record">
         {reduced && stage === 'jacket' && (
@@ -218,6 +239,11 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
         <button className="btn" onClick={() => { setGateOpen(false); if (stage === 'disc') setDiscSide((d) => (d === 'A' ? 'B' : 'A')); controls.current?.flip(); }}>
           <RefreshCw size={18} aria-hidden /> {stage === 'disc' ? (isCd ? (discSide === 'A' ? 'Show shiny side' : 'Show printed side') : `Flip to side ${discSide === 'A' ? 'B' : 'A'}`) : 'Flip over'}
         </button>
+        {canInsert && stage === 'jacket' && (
+          <button className="btn" onClick={() => { setGateOpen(false); setSheet(0); setInsertOut(true); controls.current?.showInsert(true); }}>
+            <FileText size={18} aria-hidden /> Inserts
+          </button>
+        )}
         {canTakeOut && (
           <button className="btn" onClick={() => { setGateOpen(false); setDeckOn(true); }}>
             <ArrowDownToLine size={18} aria-hidden /> {isCd ? 'Place in player' : 'Place on turntable'}

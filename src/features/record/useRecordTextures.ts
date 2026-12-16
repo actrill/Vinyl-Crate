@@ -174,3 +174,26 @@ export function useRecordTextures(r: RecordView | undefined, baseColor: string |
     return out;
   }, [tex, grooves, sharp, disc]);
 }
+
+/** Textures for one insert sheet (front and back), or null while loading or when there is none. */
+export function useInsertTextures(sheet: { front: string; back: string | null } | null, seed: number): { front: THREE.Texture; back: THREE.Texture } | null {
+  const [tex, setTex] = useState<{ front: THREE.Texture; back: THREE.Texture } | null>(null);
+  useEffect(() => {
+    if (!sheet) { setTex(null); return; }
+    let alive = true;
+    let made: { front: THREE.Texture; back: THREE.Texture } | null = null;
+    void (async () => {
+      const [f = null, b = null] = await Promise.all([sheet.front, sheet.back].map(async (u) => loadBitmap(await localSrc(u ?? undefined))));
+      if (!alive) { f?.close(); b?.close(); return; }
+      const paper = '#F1EBDD';
+      made = {
+        front: coverTexture(f, { seed, fallbackTitle: '', fallbackArtist: '', color: paper, maxAniso: 8 }),
+        back: b ? coverTexture(b, { seed: seed + 1, fallbackTitle: '', fallbackArtist: '', color: paper, maxAniso: 8 }) : plainBackTexture(paper, 8, seed + 2),
+      };
+      f?.close(); b?.close();
+      setTex(made);
+    })();
+    return () => { alive = false; if (made) { made.front.dispose(); made.back.dispose(); } };
+  }, [sheet?.front, sheet?.back, seed]); // eslint-disable-line react-hooks/exhaustive-deps
+  return tex;
+}

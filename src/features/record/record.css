@@ -89,6 +89,7 @@
 .source-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-2); flex-shrink: 0; }
 .source-dot.caa { background: #c9792b; }
 .source-dot.photo { background: var(--accent, #b8913e); }
+.more-images, .gate-toggle, .assign-status, .assign-list > li { flex-shrink: 0; }
 .more-images { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 8px; }
 .assign-status { margin: 0 0 8px; }
 .gate-toggle { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; min-height: var(--tap, 48px); border-top: 1px solid var(--line, rgba(127,127,127,.25)); border-bottom: 1px solid var(--line, rgba(127,127,127,.25)); margin-bottom: 8px; }
@@ -153,3 +154,5 @@
 .scene-bg + .record-glow { opacity: 0.35; }
 @keyframes scene-bg-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .scene-bg { animation: none; } }
+.insert-pager { align-items: center; }
+.insert-label { min-width: 9em; text-align: center; font-variant-numeric: tabular-nums; font-weight: 500; padding: 0 4px; }

@@ -55,7 +55,7 @@ export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEm
   const phys = useRef<Phys>({
     rotX: 0, rotY: 0, velX: 0, velY: 0, targetX: null, targetY: null, zoom: 1, zoomTarget: 1,
     panX: 0, panY: 0, panTX: 0, panTY: 0, pinching: false,
-    s: 0, sVel: 0, sTarget: 0, spin: 0, spinVel: 0, spinTarget: null, discFlip: 0, discFlipTarget: 0, tilt: 1, reading: false,
+    s: 0, sVel: 0, sTarget: 0, ins: 0, insVel: 0, insTarget: 0, insFlip: 0, insFlipTarget: 0, spin: 0, spinVel: 0, spinTarget: null, discFlip: 0, discFlipTarget: 0, tilt: 1, reading: false,
     dragging: false, reduced, invalidate: () => undefined,
     deckP: 0, seatP: 0, trayP: 0, camBase: 3, armAngle: ARM_REST, armLift: 1, platterOmega: 0, platterAngle: 0,
     gate: 0, gateTarget: 0, gateEnabled: false, canTakeOut: true,
@@ -98,6 +98,7 @@ export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEm
     controlsRef.current = {
       flip() {
         p.gateTarget = 0;
+        if (p.insTarget > 1) { p.insFlipTarget = p.insFlipTarget === 0 ? Math.PI : 0; kick(); return; }
         if (p.sTarget > 1) { p.discFlipTarget = p.discFlipTarget === 0 ? Math.PI : 0; if (p.reading) p.spinTarget = nearestTurn(p.spin); }
         else { p.velX = p.velY = 0; p.targetX = 0; p.targetY = Math.round(p.rotY / Math.PI) * Math.PI + Math.PI; }
         kick();
@@ -108,9 +109,22 @@ export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEm
         p.gateTarget = open ? 1 : 0;
         kick();
       },
+      showInsert(on) {
+        p.gateTarget = 0;
+        p.insFlipTarget = 0;
+        if (on) { p.sTarget = 0; p.discFlipTarget = 0; p.velX = p.velY = 0; p.targetX = 0; p.targetY = nearestTurn(p.rotY); p.insTarget = 2; home(); }
+        else p.insTarget = 0;
+        kick();
+      },
+      pageInsert() {
+        p.insFlipTarget = 0;
+        if (p.insTarget > 1) { p.ins = Math.min(p.ins, 1.25); p.insVel = 0; }
+        kick();
+      },
       toggleRecord() {
         if (!p.canTakeOut) return;
         p.gateTarget = 0;
+        p.insTarget = 0;
         if (p.sTarget > 1) { p.sTarget = 0; p.discFlipTarget = 0; home(); }
         else { p.velX = p.velY = 0; p.targetX = 0; p.targetY = nearestTurn(p.rotY); p.sTarget = 2; home(); }
         kick();
@@ -180,6 +194,8 @@ export function Inspector({ tex, reduced, controlsRef, onStage, onReady, onTapEm
             g.mode = 'pan'; // zoomed in: one finger moves the view
           } else if (deckOn) {
             g.mode = 'rotate'; // on the desk: one finger walks the camera around
+          } else if (p.insTarget > 1) {
+            g.mode = 'rotate'; // an insert is out: turn it in the hand
           } else if (p.gateEnabled && p.sTarget <= 1 && (p.gateTarget > 0 || p.gate > 0.01)) {
             g.mode = 'gate';
             g.g0 = p.gate;

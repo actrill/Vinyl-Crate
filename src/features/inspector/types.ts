@@ -19,6 +19,9 @@ export interface InspectorTextures {
   gateRight?: THREE.Texture | null;
   /** Printed face of a CD. */
   print?: THREE.Texture | null;
+  /** The insert sheet that's out (front and back). */
+  insertFront?: THREE.Texture | null;
+  insertBack?: THREE.Texture | null;
   /** Cover cropped to a cassette J-card or DVD case. */
   caseCover?: THREE.Texture | null;
 }
@@ -70,6 +73,10 @@ export interface InspectorControls {
   reset(): void;
   turn(dir: -1 | 1): void;
   setGatefold(open: boolean): void;
+  /** Slide the insert out (or back in). */
+  showInsert(on: boolean): void;
+  /** The next or previous sheet is about to show: slide it in a little and back out. */
+  pageInsert(): void;
   /** Zoom to the label (or a CD's printed face), upright; again to return. */
   readLabel(on?: boolean): void;
   wake(): void;
@@ -84,6 +91,8 @@ export interface Phys {
   panX: number; panY: number; panTX: number; panTY: number;
   pinching: boolean;
   s: number; sVel: number; sTarget: number;
+  /** Insert stage, like `s`: 0 in, 1 out of the top, 2 in front of the sleeve; and its flip. */
+  ins: number; insVel: number; insTarget: number; insFlip: number; insFlipTarget: number;
   spin: number; spinVel: number; spinTarget: number | null;
   discFlip: number; discFlipTarget: number;
   /** Disc tilt when out of the sleeve (1 = tilted, 0 = flat to the camera for reading). */

@@ -153,6 +153,12 @@ export function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck, light,
   const pivot = useMemo(() => (layout ? pivotInPlatterPlane(layout) : null), [layout]);
   useEffect(() => { if (deskLight.current && deskTarget.current) deskLight.current.target = deskTarget.current; }, [deskLive]);
   const hinge = useRef<THREE.Group>(null);
+  const insert = useRef<THREE.Group>(null);
+  // Inserts: a sheet just inside a jacket, or a 120 mm booklet in a CD case.
+  const insertW = spec.packaging === 'jacket' ? 0.96 : 120 / (spec.k * 314);
+  const insertH = spec.packaging === 'jacket' ? 0.96 * H : insertW;
+  const insertGeo = useMemo(() => rectGeometry(insertW, insertH, 0.004), [insertW, insertH]);
+  useEffect(() => () => insertGeo.dispose(), [insertGeo]);
   const gatefold = spec.packaging === 'jacket' && !!(tex.gateLeft || tex.gateRight);
   useEffect(() => { phys.current.gateEnabled = gatefold; if (!gatefold) phys.current.gateTarget = 0; }, [gatefold, phys]);
   useEffect(() => { phys.current.canTakeOut = spec.canTakeOut; }, [spec.canTakeOut, phys]);
@@ -214,6 +220,18 @@ export function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck, light,
       moving = true;
     }
 
+    // Insert stage: the same spring.
+    if (Math.abs(p.ins - p.insTarget) > 1e-4 || Math.abs(p.insVel) > 1e-4) {
+      if (p.reduced) { p.ins = p.insTarget; p.insVel = 0; }
+      else {
+        const k = 70, c = 2 * Math.sqrt(k) * 0.82;
+        p.insVel += (k * (p.insTarget - p.ins) - c * p.insVel) * dt;
+        p.ins += p.insVel * dt;
+      }
+      moving = true;
+    }
+    if (Math.abs(p.insFlip - p.insFlipTarget) > 1e-3) { p.insFlip = damp(p.insFlip, p.insFlipTarget, 8); moving = true; } else p.insFlip = p.insFlipTarget;
+
     // Spin slows naturally; Read label turns it upright instead.
     if (p.spinTarget !== null) {
       p.spinVel = 0;
@@ -241,7 +259,7 @@ export function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck, light,
     const isCd = spec.family === 'cd';
     if (deckOn && !wasDeck.current) {
       p.velX = p.velY = 0; p.targetX = 0; p.targetY = nearestTurn(p.rotY); p.sTarget = 2; p.zoomTarget = 1; p.panTX = p.panTY = 0; p.gateTarget = 0;
-      p.reading = false; p.spinTarget = null; p.spinVel = 0; p.discFlipTarget = 0;
+      p.reading = false; p.spinTarget = null; p.spinVel = 0; p.discFlipTarget = 0; p.insTarget = 0;
       if (!deskLive) setDeskLive(true);
     }
     if (!deckOn && wasDeck.current) { p.velX = p.velY = 0; p.targetX = 0; p.targetY = nearestTurn(p.rotY); p.zoomTarget = 1; p.panTX = p.panTY = 0; }
@@ -286,6 +304,9 @@ export function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck, light,
     // ---- Apply to the scene ----
     const out = easeOut(Math.min(p.s, 1));
     const t = clamp(p.s - 1, 0, 1.15);
+    const insOut = easeOut(clamp(p.ins, 0, 1));
+    const it = clamp(p.ins - 1, 0, 1.15), itt = clamp(it, 0, 1);
+    const tRig = Math.max(t, it);
     const tt = clamp(t, 0, 1);
     const g = easeInOut(p.gate);
     const fit = fitSize(spec);
@@ -319,7 +340,7 @@ export function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck, light,
     if (rig.current) {
       rig.current.scale.setScalar(spec.k);
       // Units below are rig units (× k in the world).
-      rig.current.position.set(0.5 * g * spec.k, -0.62 * t * spec.k * H, -0.55 * t * spec.k);
+      rig.current.position.set(0.5 * g * spec.k, -0.62 * tRig * spec.k * H, -0.55 * tRig * spec.k);
       _qi.setFromEuler(_e.set(e > 0 ? p.rotX * (1 - e) : p.rotX, e > 0 ? p.rotY * (1 - e) : p.rotY, 0));
       if (e > 0 && place) {
         // The jacket or case lies on the desk in front of the equipment.
@@ -339,7 +360,7 @@ export function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck, light,
       sleeve.current.visible = kind === 'jacket' && p.s > 0.002;
     }
     if (discPos.current) {
-      const jy = -0.62 * t * H, jz = -0.55 * t;
+      const jy = -0.62 * tRig * H, jz = -0.55 * tRig;
       if (kind === 'jacket') {
         // The record follows the inner sleeve out of the top, then lifts free toward the camera.
         const sleeveY = 1.02 * out;
@@ -353,6 +374,13 @@ export function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck, light,
         discPos.current.position.set(THREE.MathUtils.lerp(0.9 * out, 0, tt), -jy * tt, 0.12 * t - jz * tt);
       }
       discPos.current.visible = spec.canTakeOut && (kind !== 'jacket' || p.s > 0.002);
+    }
+    if (insert.current) {
+      // Out of the top of the sleeve (or case), then forward and upright in front of it.
+      const iy = -0.62 * tRig * H, iz = -0.55 * tRig;
+      insert.current.visible = p.ins > 0.004 && !!tex.insertFront;
+      insert.current.position.set(0, THREE.MathUtils.lerp(1.02 * insOut * insertH, 0, itt) - iy, 0.14 * it - iz + 0.004);
+      insert.current.rotation.set(-0.22 * itt, p.insFlip, 0);
     }
     if (discTilt.current) discTilt.current.rotation.x = -0.32 * tt * p.tilt;
     if (discFlip.current) discFlip.current.rotation.y = p.discFlip;
@@ -569,6 +597,18 @@ export function Scene({ tex, phys, onStage, onReady, shadowOpacity, deck, light,
           </>
         )}
 
+        <group ref={insert} visible={false}>
+          <mesh castShadow>
+            <boxGeometry args={[insertW, insertH, 0.0018]} />
+            <meshStandardMaterial color="#efe8d8" roughness={0.85} />
+          </mesh>
+          <mesh geometry={insertGeo} position={[0, 0, 0.001]}>
+            <meshStandardMaterial map={tex.insertFront ?? undefined} roughness={0.7} />
+          </mesh>
+          <mesh geometry={insertGeo} position={[0, 0, -0.001]} rotation={[0, Math.PI, 0]}>
+            <meshStandardMaterial map={tex.insertBack ?? undefined} roughness={0.7} />
+          </mesh>
+        </group>
         <group ref={discPos}>
           <group ref={discTilt}>
             <group ref={discFlip}>
