@@ -228,7 +228,7 @@ Automatic parsing gets some names wrong. Fix them under **Settings → Sort name
 
 **Listening Sessions.** Tap **Session** next to the folder tabs. Choose how many records (2–10), from all folders or one, and optionally a mood. Crate spins the shelf, lands on a record and lifts it into a tray, one pick at a time (tap **Skip animation** to jump ahead). Picks never repeat within a session and avoid your last three sessions when possible. In the tray you can open a record, check it off once it's played, re-roll one pick, remove it, shuffle the order or start over. Moods are lists of Discogs styles; change them under **Settings → Moods**. If too few records match, Crate says so and offers to fill the rest from the whole folder.
 
-**Track previews.** Pull up the liner notes and tap the play button next to a track. The record moves to a turntable, the tonearm drops at that track's groove, and the needle moves inward as it plays. Pause lifts the needle; stop returns the arm. Crate looks for a preview in this order:
+**Track previews.** Pull up the liner notes and tap the play button next to a track. The record goes onto your turntable (or the CD into your player) on the desk, the tonearm drops at that track's groove, and the needle moves inward as it plays. A CD player's display shows the track number and elapsed time. Pause lifts the needle; stop returns the arm. Crate looks for a preview in this order:
 
 1. YouTube videos that the Discogs release page links to, matched to the track by title. A full-album video jumps to the track when its timestamps are known; otherwise it's labelled *Full album video*.
 2. A YouTube search, if you've added your own YouTube API key (see below).
@@ -237,7 +237,17 @@ Automatic parsing gets some names wrong. Fix them under **Settings → Sort name
 
 YouTube plays in a visible player card above the turntable. If a video can't be embedded, tap **Open in YouTube**. Choose 30 s, 60 s or full-length previews in **Settings → Track previews**. Only one track plays at a time, and playback stops when you leave the record.
 
-**Gatefolds.** Records whose Discogs format says *Gatefold* show **Sleeve: Gatefold**. Tag the photos of the inside in the images sheet: *Inside left*, *Inside right*, or *Inside spread* for a photo of the whole opened sleeve (wide photos are guessed as the spread). Then tap **Open gatefold**, or drag the cover's right edge to the left, and it opens like a book.
+**Formats.** Each record shows a format badge (LP, 2 × LP, 7", CD, Box set · 4 × CD, Cassette and so on). LPs, 10" and 7" records are drawn at their true sizes. CDs come in a jewel case (the lid opens and the disc lifts off the tray), a digipak, or a card sleeve or digisleeve (the disc slides out of the side); a CD's printed face and its rainbow data side both show. Box sets and multi-disc releases let you pick which disc to take out. Cassettes and other formats get a plain case. The Session sheet can limit picks to vinyl or CDs.
+
+**Images.** Tap the images button at the top right of a record. Every image is listed with where it came from (Discogs, the Cover Art Archive or your photo), and you tag it as Front, Back, Label A or B (vinyl), Disc (CD), Inside left, Inside right, Inside spread, Insert or Other. **Find on Cover Art Archive** matches the release on MusicBrainz, by barcode first, then catalogue number, then artist, title and year, and adds the archive's images with suggested tags (it never changes your tags). **Take photo** or **Choose photo** opens a crop-and-straighten editor. Your photos and tags stay on the phone, and **Clear image cache** keeps your photos.
+
+**Gatefolds.** A record is a gatefold when Discogs says so, when you tag an image as an inside panel, or when you mark it yourself in the images sheet (you can unmark it too). Until there's an inside image, the record quietly says *No inside image yet* with a link to find one or add a photo. Tag *Inside left*, *Inside right*, or *Inside spread* for a photo of the whole opened sleeve (wide photos are guessed as the spread). Then tap **Open gatefold**, or drag the cover's right edge to the left, and it opens like a book.
+
+**Inserts.** Images tagged *Insert* become printed sheets. Tap **Inserts** to slide one out of the sleeve, or a CD's booklet out of its case. **Turn over** shows the back (consecutive insert images pair up as front and back), the arrows page through sheets or booklet pages, and **Put back** slides it in.
+
+**My equipment and the desk.** In **Settings → My equipment**, type your turntable and CD player; Crate matches them against a small catalogue (Audio-Technica, Technics, Pro-Ject, Rega, Fluance, U-Turn, Marantz, Yamaha, TEAC, Sony) and draws an approximate stand-in for anything it doesn't know. On a record, **Place on turntable** (or **Place in player**) pulls the camera back to a desk: the record is lowered over the spindle, or the CD tray slides out, takes the disc and closes. Drag to walk around, two fingers to pan, pinch to zoom; **Lift off** takes it back. The equipment is drawn in code from the real dimensions; it's a likeness, not an official model.
+
+**Backgrounds.** **Settings → Appearance → Background**: None (the default), Café, Bookstore, Warehouse, Living room, Study or Christmas. Each is a softened, darkened photo; the scene's light colour follows it. **Desk** follows the background by default, or pick light oak, walnut, dark wood, reclaimed wood, white laminate, black lacquer or marble. Photos and wood textures download the first time you choose them (about 20 KB for a background, 150 KB for a desk) and are kept on the phone. Credits are in **Settings → About and credits** and [CREDITS.md](CREDITS.md).
 
 **Exact release dates.** When Discogs only has a year, Crate looks the album up on MusicBrainz, then Wikidata, after each sync (slowly, one request a second). A date is only used if its year matches Discogs. One year off is used but flagged, and listed under **Settings → Dates needing attention**, where you can confirm it or type the right date. The record's details say where each date came from. Crate never makes a date up.
 
@@ -246,11 +256,11 @@ YouTube plays in a visible player card above the turntable. If a video can't be 
 **The record screen.**
 
 - Drag to turn the jacket; it keeps spinning a little when you let go.
-- Pinch to zoom, and double-tap to reset.
+- Pinch to zoom toward your fingers; two fingers pan. Once zoomed in, one finger pans too. Double-tap the label (or a CD's printed face) to read it upright, or tap the **Read label** button; double-tap elsewhere, or tap **Reset**, to go back.
 - **Flip over** shows the back cover.
 - Drag up from the top edge of the jacket, or tap **Take out record**, to slide the record out. Then drag in a circle to spin the disc, or tap **Flip to side B**.
 - Pull up the sheet at the bottom for the liner notes: release details, your copy, prices, tracklist, credits and identifiers. Tap a musician's name to find their other records in your collection.
-- Discogs doesn't say which photo is the back cover or a label. If Crate guesses wrong, tap the images button at the top right to tag each photo as Front, Back, Label A or Label B (and, for gatefolds, the inside).
+- Discogs doesn't say which photo is the back cover or a label. If Crate guesses wrong, tag them in the images sheet (see **Images** above).
 - With Android's **Remove animations** setting on, Crate swaps the physics for simple changes and adds turn buttons.
 
 **Anniversaries.** Turn on reminders in **Settings → Release anniversaries**. Android asks for notification permission at that moment, not before. Crate schedules a notification at your chosen time (9:00 a.m. by default) on each album's original release date. For reissues it uses the date of the original release, not the reissue. Notifications only go out for records with a full date. Records where Discogs only has a year appear under **This year's anniversaries** instead. Open any record and use **Add exact release date** if you know it. Milestones (10, 25, 50, 60, 75 and 100 years) stand out, and you can limit reminders to milestones only. Tapping a notification opens that record.
@@ -340,8 +350,10 @@ src/
     setup/          First-run screen
     library/        Folder tabs, grid, shelf view, "On this day", sync status
     search/
-    record/         Record screen, liner-notes sheet, prices, assign images
-    inspector/      three.js scene, turntable, gatefold, procedural textures, gestures
+    record/         Record screen, liner-notes sheet, prices, images sheet, photo editor, inserts
+    inspector/      three.js scene, packaging rigs, gatefold, procedural textures, gestures
+    equipment/      My equipment: catalogue, fuzzy matching, procedural turntable and CD player models
+    scene/          Backgrounds and desks (downloaded on first use)
     session/        Listening Sessions (setup sheet, runner, tray)
     previews/       Preview sources (Discogs videos, YouTube, iTunes) and the player
     dates/          Background MusicBrainz / Wikidata date lookups
@@ -354,7 +366,7 @@ src/
 android/        Capacitor Android project (signing reads env vars or keystore.properties)
 ```
 
-Run the unit tests (sort names, anniversary dates, sync diff, rate-limit queue, groove positions, video matching, moods and session picks, date resolution, gatefold detection, update version comparison, Browse):
+Run the unit tests (sort names, anniversary dates, sync diff, rate-limit queue, groove positions, video matching, moods and session picks, date resolution, gatefold detection and eligibility, format detection, Cover Art Archive matching, equipment matching and tonearm reach, desk selection, inserts, update version comparison, Browse, the shelf hand-off):
 
 ```bash
 npm test
@@ -373,10 +385,11 @@ npm run check
 Design notes:
 
 - **One shared WebGL canvas.** The inspector is the only `<Canvas>`. It renders on demand: it stops drawing when nothing moves.
-- **Textures.** Covers are capped at 1024 px and labels at 512 px. All textures are mipmapped and disposed when you leave a record. Lighting is one warm spot light plus an environment built in code, so no HDR files are downloaded.
+- **Textures.** Covers are capped at 1024 px and labels at 512 px; zooming in swaps in 2048 px versions. All textures are mipmapped and disposed when you leave a record. With no background, lighting is one warm spot light plus an environment built in code.
+- **Large assets aren't in the APK.** Background photos and desk textures live in `remote-assets/` in this repository and are downloaded from GitHub the first time they're used, then kept in Cache Storage. `tools/bake-backgrounds.py` and `tools/bake-desks.py` rebuild them from Poly Haven (CC0); `tools/make-credits.py` rewrites CREDITS.md.
 - **Images** are cached at two sizes: 400 px thumbnails for grids and up to 1600 px for textures. On the phone they're stored in the app's private storage.
 - **Networking.** On the phone, all Discogs calls use `CapacitorHttp` (native HTTP), so CORS never applies.
-- **Privacy.** No analytics and no tracking. The only services contacted are Discogs, GitHub, MusicBrainz, Wikidata, YouTube and iTunes, each only for the feature that needs it. Fonts (Jost, Source Serif 4) are bundled with the app. Android backups are disabled so the tokens never leave the phone.
+- **Privacy.** No analytics and no tracking. The only services contacted are Discogs, GitHub, MusicBrainz, the Cover Art Archive, Wikidata, YouTube and iTunes, each only for the feature that needs it. Fonts (Jost, Source Serif 4) are bundled with the app. Android backups are disabled so the tokens never leave the phone.
 
 ---
 
