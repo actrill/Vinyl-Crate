@@ -4,6 +4,7 @@ import type { Library } from '../../db/records';
 import { buildDocs, search } from '../../lib/search';
 import { useApp } from '../../state/store';
 import { Cover } from '../../ui/Cover';
+import { FormatBadge } from '../../ui/FormatBadge';
 import { ShelfLine } from '../../ui/ShelfLine';
 import './search.css';
 
@@ -41,7 +42,7 @@ export function SearchScreen({ lib, initialQuery, covered }: { lib: Library; ini
               <span className="grow">
                 <span className="result-title ellipsis">{r.title}</span>
                 <span className="muted small ellipsis">{r.artist}{r.original ? ` · ${r.original.date.year}` : ''}</span>
-                <ShelfLine r={r} compact />
+                <span className="badge-row"><FormatBadge fmt={r.fmt} /><ShelfLine r={r} compact /></span>
               </span>
             </button>
           </li>

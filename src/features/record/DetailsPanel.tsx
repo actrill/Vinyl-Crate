@@ -12,6 +12,7 @@ import { TrackPlayButton } from '../previews/PreviewUI';
 import { isGatefold } from '../../lib/gatefold';
 import { confirmLookup } from '../dates/lookups';
 import { PricesTable } from './PricesTable';
+import { FormatBadge } from '../../ui/FormatBadge';
 
 const SOURCE_TEXT: Record<string, string> = {
   manual: 'Date you added',
@@ -22,6 +23,8 @@ const SOURCE_TEXT: Record<string, string> = {
   musicbrainz: 'From MusicBrainz (Discogs only had the year)',
   wikidata: 'From Wikidata (Discogs only had the year)',
 };
+
+const PACKAGING = { jewel: 'Jewel case', digipak: 'Digipak', digisleeve: 'Digisleeve', card: 'Card sleeve' } as const;
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return <section className="liner-section"><h2>{title}</h2>{children}</section>;
@@ -121,7 +124,7 @@ export function DetailsPanel({ r }: { r: RecordView; lib: Library }) {
           <div><dt>This pressing</dt><dd>{r.pressingYear ?? '—'}{rel?.released_formatted && rel.released_formatted !== String(r.pressingYear) ? ` (${rel.released_formatted})` : ''}</dd></div>
           {isGatefold(rel?.formats, rel?.notes) && <div><dt>Sleeve</dt><dd>Gatefold</dd></div>}
           {rel?.country && <div><dt>Country</dt><dd>{rel.country}</dd></div>}
-          <div><dt>Format</dt><dd>{(rel?.formats ?? []).map((f) => [f.qty !== '1' ? `${f.qty} × ` : '', f.name, ...(f.descriptions?.length ? [`, ${f.descriptions.join(', ')}`] : []), f.text ? ` (${f.text})` : ''].join('')).join('; ') || r.formatSummary}</dd></div>
+          <div><dt>Format</dt><dd><FormatBadge fmt={r.fmt} />{r.fmt.packaging && r.fmt.packaging !== 'jewel' ? <span className="liner-note"> {PACKAGING[r.fmt.packaging]}</span> : null}<br />{(rel?.formats ?? []).map((f) => [f.qty !== '1' ? `${f.qty} × ` : '', f.name, ...(f.descriptions?.length ? [`, ${f.descriptions.join(', ')}`] : []), f.text ? ` (${f.text})` : ''].join('')).join('; ') || r.formatSummary}</dd></div>
         </dl>
       </Section>
 

@@ -26,7 +26,7 @@ function moodById(id: string | null, overrides?: Record<string, string[]>) {
 export async function startSession(lib: Library, config: SessionConfig): Promise<void> {
   const overrides = (await db.meta.get('moodOverrides'))?.value as Record<string, string[]> | undefined;
   const plan = planSession(lib.records.map(toMoodInput), {
-    count: config.count, scope: config.scope, mood: moodById(config.mood, overrides), recent: await recent(), fillFromScope: config.fill,
+    count: config.count, scope: config.scope, mood: moodById(config.mood, overrides), media: config.media, recent: await recent(), fillFromScope: config.fill,
   });
   if (!plan.picks.length) return;
   const app = useApp.getState();
@@ -42,7 +42,7 @@ export async function startSession(lib: Library, config: SessionConfig): Promise
 async function pool(lib: Library) {
   const a = useSession.getState().active!;
   const overrides = (await db.meta.get('moodOverrides'))?.value as Record<string, string[]> | undefined;
-  return candidatesFor(lib.records.map(toMoodInput), a.config.scope, a.config.fill ? null : moodById(a.config.mood, overrides));
+  return candidatesFor(lib.records.map(toMoodInput), a.config.scope, a.config.fill ? null : moodById(a.config.mood, overrides), a.config.media);
 }
 
 /** Runs the pick animation: spin, land, lift into the tray, repeat. */

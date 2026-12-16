@@ -4,6 +4,7 @@ import type { RecordView } from '../../db/records';
 import { useReducedMotion } from '../../state/hooks';
 import { useApp } from '../../state/store';
 import { useImageSrc } from '../../ui/Cover';
+import { FormatBadge } from '../../ui/FormatBadge';
 import { ShelfLine } from '../../ui/ShelfLine';
 import { centerSleevePx, ShelfRow, type ShelfRowHandle } from './ShelfRow';
 
@@ -21,15 +22,27 @@ function useRowHeight(): number {
   return h;
 }
 
-/** Invisible stand-in at the centred sleeve, so opening a record animates from the shelf into the inspector. */
+/**
+ * Invisible stand-in at the centred sleeve. It only gives the record screen a
+ * starting rectangle, so opening a record grows out of the shelf; the record
+ * screen draws the visible cover. It must never show itself: framer-motion
+ * writes an inline opacity when a layoutId element changes (overriding a CSS
+ * opacity), which made a flat copy of the next cover pop up over the 3D
+ * sleeves mid-scroll. So opacity is held at 0 by framer itself and the shared-
+ * layout crossfade is off.
+ */
+export const HANDOFF_MOTION = {
+  layoutCrossfade: false,
+  initial: { opacity: 0 },
+  animate: { opacity: 0 },
+  exit: { opacity: 0 },
+  transition: { type: 'spring', stiffness: 380, damping: 38, opacity: { duration: 0 } },
+} as const;
+
 function HandOff({ r, size, rowHeight }: { r: RecordView; size: number; rowHeight: number }) {
-  const src = useImageSrc(r.coverUrl, 'thumb');
   return (
-    <motion.div layoutId={`cover-${r.instanceId}`} className="cover shelf-handoff" aria-hidden
-      style={{ width: size, height: size, top: (rowHeight - size) / 2, left: `calc(50% - ${size / 2}px)` }}
-      transition={{ type: 'spring', stiffness: 380, damping: 38 }}>
-      {src && <img src={src} alt="" />}
-    </motion.div>
+    <motion.div layoutId={`cover-${r.instanceId}`} {...HANDOFF_MOTION} className="cover shelf-handoff" aria-hidden
+      style={{ width: size, height: size, top: (rowHeight - size) / 2, left: `calc(50% - ${size / 2}px)` }} />
   );
 }
 
@@ -81,7 +94,7 @@ export const ShelfView = forwardRef<ShelfRowHandle, {
             navigate({ name: 'record', instanceId: r.instanceId, from: 'shelf' });
           }}
         />
-        {centred && !covered && opening === null && !flyingId && <HandOff r={centred} size={centerSleevePx(height)} rowHeight={height} />}
+        {centred && !covered && opening === null && !flyingId && <HandOff key={centred.instanceId} r={centred} size={centerSleevePx(height)} rowHeight={height} />}
         {flyingId !== null && records.find((r) => r.instanceId === flyingId) && (
           <PickFlight r={records.find((r) => r.instanceId === flyingId)!} size={centerSleevePx(height)} rowHeight={height} />
         )}
@@ -90,7 +103,7 @@ export const ShelfView = forwardRef<ShelfRowHandle, {
       {caption && centred && (
         <div className="shelf-caption" aria-live="polite">
           <p className="shelf-caption-title ellipsis"><span className="muted">{centred.artist}</span> · {centred.title}</p>
-          <ShelfLine r={centred} compact />
+          <div className="badge-row shelf-caption-meta"><FormatBadge fmt={centred.fmt} /><ShelfLine r={centred} compact /></div>
         </div>
       )}
     </div>

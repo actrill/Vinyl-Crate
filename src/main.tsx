@@ -14,3 +14,10 @@ createRoot(document.getElementById('root')!).render(
     <App />
   </StrictMode>,
 );
+
+// Dev builds only: hooks for the browser checks in e2e/ (switching scenes without tapping through Settings).
+if (import.meta.env.DEV) {
+  void Promise.all([import('./state/store'), import('./features/scene/backgrounds'), import('./features/previews/player')]).then(([store, bg, player]) => {
+    (window as unknown as { __crate: unknown }).__crate = { useApp: store.useApp, setBackgroundVariant: bg.setBackgroundVariant, usePlayer: player.usePlayer };
+  });
+}

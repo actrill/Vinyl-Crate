@@ -8,7 +8,7 @@ import type { HttpResponse } from './transport';
 
 const native = Capacitor.isNativePlatform();
 
-export const DEV_PROXY_HOSTS = ['api.github.com', 'musicbrainz.org', 'www.wikidata.org', 'itunes.apple.com', 'www.googleapis.com'];
+export const DEV_PROXY_HOSTS = ['api.github.com', 'musicbrainz.org', 'www.wikidata.org', 'itunes.apple.com', 'www.googleapis.com', 'coverartarchive.org'];
 
 function lower(h: Record<string, string> | Headers | undefined): Record<string, string> {
   const out: Record<string, string> = {};

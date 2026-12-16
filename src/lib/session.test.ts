@@ -93,3 +93,13 @@ describe('random selection', () => {
     expect(rerollPick(pool.slice(0, 2), 0, pool.slice(0, 2))).toBeNull();
   });
 });
+
+describe('format filter', () => {
+  it('keeps only vinyl or CDs when asked', () => {
+    const base = { folderId: 1, folderName: 'x', title: 't', genres: [], styles: [], formatSummary: '', year: 1960 };
+    const recs = [{ ...base, instanceId: 1, fmt: { family: 'vinyl' } }, { ...base, instanceId: 2, fmt: { family: 'cd' } }, { ...base, instanceId: 3, fmt: { family: 'other' } }];
+    expect(candidatesFor(recs, 0, null).map((r) => r.instanceId)).toEqual([1, 2, 3]);
+    expect(candidatesFor(recs, 0, null, 'vinyl').map((r) => r.instanceId)).toEqual([1]);
+    expect(candidatesFor(recs, 0, null, 'cd').map((r) => r.instanceId)).toEqual([2]);
+  });
+});

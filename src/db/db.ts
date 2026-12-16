@@ -44,15 +44,31 @@ export interface PriceRow {
   fetchedAt: number;
 }
 
-export type ImageRole = 'front' | 'back' | 'labelA' | 'labelB' | 'gatefoldLeft' | 'gatefoldRight' | 'gatefoldSpread' | 'other';
+export type ImageRole = 'front' | 'back' | 'labelA' | 'labelB' | 'gatefoldLeft' | 'gatefoldRight' | 'gatefoldSpread' | 'disc' | 'insert' | 'other';
 
 /** Everything the user sets on-device. Survives syncs; never sent to Discogs. */
 export interface LocalRow {
   releaseId: number;
   sortName?: string;
   manualDate?: string;
+  /** You marked this record as a gatefold (true) or not one (false); unset follows Discogs and your tagged images. */
+  gatefold?: boolean;
   /** Image roles keyed by image index in release.images. */
   imageRoles?: Record<number, ImageRole>;
+  /** Images from elsewhere: the Cover Art Archive, or your own photos (stored on this phone). */
+  extraImages?: ExtraImage[];
+}
+
+export type ImageSource = 'discogs' | 'caa' | 'photo';
+export interface ExtraImage {
+  id: string;
+  /** Remote URL (Cover Art Archive) or `photo:<id>` for a photo kept in the image cache. */
+  url: string;
+  source: 'caa' | 'photo';
+  role: ImageRole;
+  /** e.g. "Matched by barcode" or the archive's own comment. */
+  note?: string;
+  addedAt: number;
 }
 
 /** `transient` images (Browse results) are evicted after 7 days; collection images are kept. */

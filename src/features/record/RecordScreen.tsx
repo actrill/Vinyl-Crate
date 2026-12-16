@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
-import { ArrowLeft, BookOpen, Disc3, Images, RefreshCw, RotateCcw, RotateCw, Undo2 } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { ArrowDownToLine, ArrowLeft, BookOpen, ChevronLeft, ChevronRight, Disc3, FileText, Images, LocateFixed, RefreshCw, RotateCcw, RotateCw, ScanText, Undo2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Library, RecordView } from '../../db/records';
 import { accessibleAccent, BRASS, extractDominantColor } from '../../lib/color';
 import { cachedImage } from '../../lib/imageCache';
@@ -14,7 +14,14 @@ import { isYouTube, NowPlayingBar, PreviewCard } from '../previews/PreviewUI';
 import { pausePreview, stopPreview, usePlayer } from '../previews/player';
 import { AssignImagesSheet } from './AssignImagesSheet';
 import { DetailsSheet } from './DetailsSheet';
-import { useRecordTextures } from './useRecordTextures';
+import { useInsertTextures, useRecordTextures } from './useRecordTextures';
+import { insertSheets, sheetLabel } from '../../lib/inserts';
+import { discList } from '../../lib/media';
+import { gatefoldState, isGatefold } from '../../lib/gatefold';
+import { imageForRole, insertImages } from '../../db/records';
+import { useBackground } from '../scene/backgrounds';
+import { selectDesk } from '../scene/desks';
+import { resolveEquipment } from '../equipment/catalogue';
 import './record.css';
 
 const LINER_BG = '#ECE5D5';
@@ -23,6 +30,16 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
   const r = view ?? lib.byInstance.get(instanceId);
   const back = useApp((s) => s.back);
   const theme = useApp((s) => s.settings.theme);
+  const bgId = useApp((s) => s.settings.background);
+  const bg = useBackground(bgId);
+  const deskChoice = useApp((s) => s.settings.desk);
+  const myTurntable = useApp((s) => s.settings.turntable);
+  const myCdPlayer = useApp((s) => s.settings.cdPlayer);
+  const setup = useMemo(() => ({
+    desk: selectDesk(deskChoice, bgId),
+    turntable: resolveEquipment(myTurntable, 'turntable').model,
+    cdPlayer: resolveEquipment(myCdPlayer, 'cd').model,
+  }), [deskChoice, bgId, myTurntable, myCdPlayer]);
   const reduced = useReducedMotion();
   const [raw, setRaw] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
@@ -30,6 +47,8 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
   const [discSide, setDiscSide] = useState<'A' | 'B'>('A');
   const [assignOpen, setAssignOpen] = useState(false);
   const [gateOpen, setGateOpen] = useState(false);
+  const [pick, setPick] = useState(1);
+  const [zoomed, setZoomed] = useState(1);
   const controls = useRef<InspectorControls | null>(null);
   const area = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState<{ w: number; h: number } | null>(null);
@@ -47,8 +66,9 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
   useEffect(() => { if (now) { setDeckOn(true); setGateOpen(false); } }, [now?.track.index]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Drive the turntable from playback.
-  const tracks = playableTracks(r?.release?.tracklist);
-  const disc = now?.track.disc ?? 1;
+  const isCd = r?.fmt.family === 'cd';
+  const tracks = playableTracks(r?.release?.tracklist, { cd: isCd });
+  const disc = now?.track.disc ?? pick;
   useEffect(() => {
     const d = deck.current;
     d.active = deckOn;
@@ -62,7 +82,9 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
       } else d.u = null;
       d.down = now.state === 'playing';
       d.spinning = now.state === 'playing' || now.state === 'loading';
-    } else { d.u = null; d.down = false; d.spinning = false; }
+      d.track = live ? now.track.trackNo : undefined;
+      d.elapsed = now.elapsed;
+    } else { d.u = null; d.down = false; d.spinning = false; d.track = undefined; d.elapsed = 0; }
     d.topInset = showCard ? (cardRef.current?.offsetHeight ?? 0) + 12 : 0;
     controls.current?.wake();
   });
@@ -87,9 +109,26 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
     return () => ro.disconnect();
   }, []);
 
-  const tex = useRecordTextures(r, raw, disc);
+  const baseTex = useRecordTextures(r, raw, disc, zoomed > 1.8);
+  // Inserts: images tagged Insert, paired front/back; a CD's are a booklet.
+  const sheets = useMemo(() => (r ? insertSheets(insertImages(r.release, r.local)) : []), [r]);
+  const [insertOut, setInsertOut] = useState(false);
+  const [sheet, setSheet] = useState(0);
+  const insertTex = useInsertTextures(sheets[Math.min(sheet, sheets.length - 1)] ?? null, (r?.releaseId ?? 0) + 40 + sheet);
+  const tex = useMemo(() => (baseTex ? { ...baseTex, insertFront: insertTex?.front ?? null, insertBack: insertTex?.back ?? null } : null), [baseTex, insertTex]);
+  const canInsert = sheets.length > 0 && (tex?.rig.packaging === 'jacket' || tex?.rig.family === 'cd');
+  const pageTo = (i: number) => { setSheet(i); controls.current?.pageInsert(); };
+  const putInsertBack = () => { setInsertOut(false); controls.current?.showInsert(false); };
+  const onZoom = useCallback((z: number) => setZoomed(z), []);
+  const discs = r ? discList(r.fmt) : [];
+  const canTakeOut = tex?.rig.canTakeOut ?? true;
+  const noun = isCd ? 'disc' : 'record';
   // Only when the release is a gatefold AND an inside image exists.
   const hasGate = !!(tex?.gateLeft || tex?.gateRight);
+  const gate = r ? gatefoldState(
+    isGatefold(r.release?.formats, r.release?.notes), r.local?.gatefold,
+    (['gatefoldLeft', 'gatefoldRight', 'gatefoldSpread'] as const).some((role) => !!imageForRole(r.release, r.local, role)),
+  ) : null;
   useEffect(() => { if (!tex) setReady(false); }, [tex]);
   const onReady = useCallback(() => setReady(true), []);
   // The sheet would cover the video: pause YouTube rather than play it hidden.
@@ -108,8 +147,8 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
     );
   }
 
-  const bg = theme === 'light' ? '#E9E2D2' : '#2A2D31';
-  const accent = accessibleAccent(raw, bg, theme === 'light' ? '#7A5A1A' : BRASS);
+  const surface = theme === 'light' ? '#E9E2D2' : '#2A2D31';
+  const accent = accessibleAccent(raw, surface, theme === 'light' ? '#7A5A1A' : BRASS);
   const linerAccent = accessibleAccent(raw, LINER_BG, '#7A5A1A');
   const side = box ? FIT * Math.min(box.w, box.h) : 0;
 
@@ -119,19 +158,20 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
       style={{ '--accent': accent, '--liner-accent': linerAccent, '--glow': raw ?? BRASS } as React.CSSProperties}
       initial={{ opacity: 0.6 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}
     >
+      {bg.url && <div className="scene-bg" style={{ backgroundImage: `url(${bg.url})` }} aria-hidden />}
       <div className="record-glow" aria-hidden />
       <header className="record-top">
         <button className="icon-btn raised" onClick={back} aria-label="Back"><ArrowLeft size={22} aria-hidden /></button>
         <div className="grow" />
         {!r.browse && (
-          <button className="icon-btn raised" onClick={() => setAssignOpen(true)} aria-label="Assign images: choose front, back and label images">
+          <button className="icon-btn raised" onClick={() => setAssignOpen(true)} aria-label="Images: tag them, find more, or add a photo">
             <Images size={22} aria-hidden />
           </button>
         )}
       </header>
 
       <div className="stage-area" ref={area}>
-        {tex && <Inspector tex={tex} light={theme === 'light'} reduced={reduced} controlsRef={controls} deck={deck} onStage={(st) => { setStage(st); if (st === 'jacket') setDiscSide('A'); if (st === 'disc') setGateOpen(false); }} onReady={onReady} onGate={setGateOpen} />}
+        {tex && <Inspector tex={tex} light={theme === 'light'} reduced={reduced} controlsRef={controls} deck={deck} setup={setup} onStage={(st) => { setStage(st); if (st === 'jacket') setDiscSide('A'); if (st === 'disc') setGateOpen(false); }} onReady={onReady} onGate={setGateOpen} onZoom={onZoom} scene={bg.light} />}
         {now && showCard && <div ref={cardRef} className="preview-card-wrap"><PreviewCard now={now} demo={isMockUser(username ?? "")} /></div>}
         {box && (
           <motion.div
@@ -146,13 +186,24 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
             {thumb && <img src={thumb} alt="" />}
           </motion.div>
         )}
-        <p className="sr-only" aria-live="polite">{stage === 'disc' ? 'Record out of its sleeve. Drag in a circle to spin it.' : gateOpen ? 'Gatefold open.' : hasGate ? 'Record jacket. Drag to turn it over, or drag the right edge of the cover to the left to open the gatefold.' : 'Record jacket. Drag to turn it over.'}</p>
+        <p className="sr-only" aria-live="polite">{stage === 'disc' ? `${isCd ? 'Disc out of its case' : 'Record out of its sleeve'}. Drag in a circle to spin it. Double-tap the label to read it.` : gateOpen ? 'Gatefold open.' : hasGate ? 'Record jacket. Drag to turn it over, or drag the right edge of the cover to the left to open the gatefold.' : 'Record jacket. Drag to turn it over.'}</p>
       </div>
 
       {deckOn ? (
-        <div className="inspector-controls deck-controls" role="toolbar" aria-label="Turntable">
-          {now ? <NowPlayingBar now={now} artist={r.artist} /> : <p className="deck-hint">Choose a track in the tracklist to drop the needle.</p>}
-          <button className="btn" onClick={() => { stopPreview(); setDeckOn(false); }}><Undo2 size={18} aria-hidden /> Off the turntable</button>
+        <div className="inspector-controls deck-controls" role="toolbar" aria-label={isCd ? 'CD player' : 'Turntable'}>
+          {now ? <NowPlayingBar now={now} artist={r.artist} /> : <p className="deck-hint">{isCd ? 'Choose a track in the tracklist to play it.' : 'Choose a track in the tracklist to drop the needle.'}</p>}
+          <button className="btn" onClick={() => { stopPreview(); setDeckOn(false); }}><Undo2 size={18} aria-hidden /> Lift off</button>
+        </div>
+      ) : insertOut ? (
+        <div className="inspector-controls" role="toolbar" aria-label="Insert">
+          <div className="turn-row insert-pager">
+            {sheets.length > 1 && <button className="icon-btn raised" onClick={() => pageTo((sheet - 1 + sheets.length) % sheets.length)} aria-label={isCd ? 'Previous pages' : 'Previous insert'}><ChevronLeft size={22} aria-hidden /></button>}
+            <span className="insert-label" aria-live="polite">{sheetLabel(Math.min(sheet, sheets.length - 1), sheets, isCd)}</span>
+            {sheets.length > 1 && <button className="icon-btn raised" onClick={() => pageTo((sheet + 1) % sheets.length)} aria-label={isCd ? 'Next pages' : 'Next insert'}><ChevronRight size={22} aria-hidden /></button>}
+            {zoomed > 1.02 && <button className="icon-btn raised" onClick={() => controls.current?.reset()} aria-label="Reset the view"><LocateFixed size={20} aria-hidden /></button>}
+          </div>
+          <button className="btn" onClick={() => controls.current?.flip()}><RefreshCw size={18} aria-hidden /> Turn over</button>
+          <button className="btn primary" onClick={putInsertBack}><Undo2 size={18} aria-hidden /> Put back</button>
         </div>
       ) : (
       <div className="inspector-controls" role="toolbar" aria-label="Inspect the record">
@@ -162,17 +213,47 @@ export default function RecordScreen({ instanceId, lib, view }: { instanceId: nu
             <button className="icon-btn raised" onClick={() => controls.current?.turn(1)} aria-label="Turn right"><RotateCw size={20} aria-hidden /></button>
           </div>
         )}
+        {!r.browse && r.fmt.family === 'vinyl' && gate?.needsImage && stage === 'jacket' && (
+          <p className="inside-prompt">No inside image yet. <button onClick={() => setAssignOpen(true)}>Find one or add a photo</button></p>
+        )}
         {hasGate && stage === 'jacket' && (
           <button className="btn" aria-pressed={gateOpen} onClick={() => { controls.current?.setGatefold(!gateOpen); setGateOpen(!gateOpen); }}>
             <BookOpen size={18} aria-hidden /> {gateOpen ? 'Close gatefold' : 'Open gatefold'}
           </button>
         )}
+        {discs.length > 1 && stage === 'jacket' && (
+          <div className="disc-pick" role="radiogroup" aria-label={r.fmt.boxSet ? 'Which disc to take out of the box set' : 'Which disc to take out'}>
+            {discs.map((d) => (
+              <button key={d.index} role="radio" aria-checked={pick === d.index} className="chip" onClick={() => setPick(d.index)}>{d.label}</button>
+            ))}
+          </div>
+        )}
+        {(stage === 'disc' || zoomed > 1.02) && (
+          <div className="turn-row">
+            {stage === 'disc' && (
+              <button className="icon-btn raised" onClick={() => controls.current?.readLabel()} aria-label={isCd ? 'Read the disc' : 'Read the label'}><ScanText size={20} aria-hidden /></button>
+            )}
+            {zoomed > 1.02 && <button className="icon-btn raised" onClick={() => controls.current?.reset()} aria-label="Reset the view"><LocateFixed size={20} aria-hidden /></button>}
+          </div>
+        )}
         <button className="btn" onClick={() => { setGateOpen(false); if (stage === 'disc') setDiscSide((d) => (d === 'A' ? 'B' : 'A')); controls.current?.flip(); }}>
-          <RefreshCw size={18} aria-hidden /> {stage === 'disc' ? `Flip to side ${discSide === 'A' ? 'B' : 'A'}` : 'Flip over'}
+          <RefreshCw size={18} aria-hidden /> {stage === 'disc' ? (isCd ? (discSide === 'A' ? 'Show shiny side' : 'Show printed side') : `Flip to side ${discSide === 'A' ? 'B' : 'A'}`) : 'Flip over'}
         </button>
-        <button className="btn primary" onClick={() => { setGateOpen(false); setDiscSide('A'); controls.current?.toggleRecord(); }}>
-          {stage === 'disc' ? <><Undo2 size={18} aria-hidden /> Put back</> : <><Disc3 size={18} aria-hidden /> Take out record</>}
-        </button>
+        {canInsert && stage === 'jacket' && (
+          <button className="btn" onClick={() => { setGateOpen(false); setSheet(0); setInsertOut(true); controls.current?.showInsert(true); }}>
+            <FileText size={18} aria-hidden /> Inserts
+          </button>
+        )}
+        {canTakeOut && (
+          <button className="btn" onClick={() => { setGateOpen(false); setDeckOn(true); }}>
+            <ArrowDownToLine size={18} aria-hidden /> {isCd ? 'Place in player' : 'Place on turntable'}
+          </button>
+        )}
+        {canTakeOut && (
+          <button className="btn primary" onClick={() => { setGateOpen(false); setDiscSide('A'); controls.current?.toggleRecord(); }}>
+            {stage === 'disc' ? <><Undo2 size={18} aria-hidden /> Put back</> : <><Disc3 size={18} aria-hidden /> Take out {noun}{discs.length > 1 ? ` ${pick}` : ''}</>}
+          </button>
+        )}
       </div>
       )}
 

@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { db } from '../../db/db';
 import type { Library } from '../../db/records';
 import { folderDisplayName, formatAddedDate } from '../../lib/format';
-import { candidatesFor } from '../../lib/session';
+import { type MediaFilter, candidatesFor } from '../../lib/session';
 import { useApp } from '../../state/store';
 import { Sheet } from '../../ui/Sheet';
 import { toMoodInput, useMoods } from './moods';
@@ -17,6 +17,7 @@ export function SessionSetupSheet({ lib }: { lib: Library }) {
   const [count, setCount] = useState(4);
   const [scope, setScope] = useState(selected);
   const [moodId, setMoodId] = useState<string | null>(null);
+  const [media, setMedia] = useState<MediaFilter>('all');
   const [showHistory, setShowHistory] = useState(false);
   const history = useLiveQuery(() => db.sessions.orderBy('createdAt').reverse().limit(10).toArray(), []);
   const close = () => useSession.getState().set({ setupOpen: false });
@@ -25,13 +26,13 @@ export function SessionSetupSheet({ lib }: { lib: Library }) {
   const scopeName = scope === 0 ? 'your whole collection' : folderDisplayName(lib.folders.find((f) => f.id === scope)?.name ?? '');
   const inputs = useMemo(() => lib.records.map(toMoodInput), [lib.records]);
   const mood = moods.find((m) => m.id === moodId) ?? null;
-  const available = useMemo(() => candidatesFor(inputs, scope, mood).length, [inputs, scope, mood]);
-  const scopeTotal = useMemo(() => candidatesFor(inputs, scope, null).length, [inputs, scope]);
+  const available = useMemo(() => candidatesFor(inputs, scope, mood, media).length, [inputs, scope, mood, media]);
+  const scopeTotal = useMemo(() => candidatesFor(inputs, scope, null, media).length, [inputs, scope, media]);
   const short = available < count;
 
   const start = (fill: boolean) => {
     close();
-    startSession(lib, { count: short && !fill ? Math.max(available, 0) : count, scope, scopeName, mood: moodId, fill });
+    startSession(lib, { count: short && !fill ? Math.max(available, 0) : count, scope, scopeName, mood: moodId, fill, media });
   };
 
   return (
@@ -56,6 +57,15 @@ export function SessionSetupSheet({ lib }: { lib: Library }) {
       </div>
 
       <div className="field">
+        <span className="label">Format</span>
+        <div className="chip-row" role="radiogroup" aria-label="Format">
+          {([['all', 'All'], ['vinyl', 'Vinyl'], ['cd', 'CD']] as const).map(([v, label]) => (
+            <button key={v} className="chip" role="radio" aria-checked={media === v} onClick={() => setMedia(v)}>{label}</button>
+          ))}
+        </div>
+      </div>
+
+      <div className="field">
         <span className="label">Mood (optional)</span>
         <div className="chip-wrap" role="radiogroup" aria-label="Mood">
           <button className="chip" role="radio" aria-checked={moodId === null} onClick={() => setMoodId(null)}>Any mood</button>
@@ -65,7 +75,7 @@ export function SessionSetupSheet({ lib }: { lib: Library }) {
 
       {short && scopeTotal > 0 ? (
         <div className="card stack shortfall" role="status">
-          <p>{available === 0 ? 'No records' : `Only ${available} record${available === 1 ? '' : 's'}`} match <strong>{mood?.label ?? 'this'}</strong> in {scopeName}.</p>
+          <p>{available === 0 ? 'No records' : `Only ${available} record${available === 1 ? '' : 's'}`} match <strong>{mood?.label ?? 'this'}</strong>{media !== 'all' ? ` on ${media === 'cd' ? 'CD' : 'vinyl'}` : ''} in {scopeName}.</p>
           <div className="row wrap">
             {scopeTotal >= count && <button className="btn primary" onClick={() => start(true)}>Fill the rest from {scope === 0 ? 'everything' : scopeName}</button>}
             {available >= 1 && <button className="btn" onClick={() => start(false)}>Play {available}</button>}

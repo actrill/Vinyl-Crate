@@ -1,0 +1,4 @@
+.equip-field { position: relative; }
+.equip-suggest { list-style: none; margin: 4px 0 0; padding: 4px; border-radius: 12px; background: var(--bg-raised); border: 1px solid var(--line); }
+.equip-suggest .list-button { width: 100%; min-height: var(--tap); display: flex; align-items: center; justify-content: space-between; padding: 0 12px; text-align: left; }
+.equip-note { color: var(--text-2); border-left: 3px solid var(--accent); padding-left: 8px; }

@@ -1,4 +1,6 @@
 import { App as CapApp } from '@capacitor/app';
+import { EquipmentScreen } from './features/equipment/EquipmentScreen';
+import { AboutScreen } from './features/settings/AboutScreen';
 import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
 import { AnimatePresence, LayoutGroup, MotionConfig } from 'framer-motion';
 import { lazy, Suspense, useEffect, useMemo, useRef } from 'react';
@@ -157,6 +159,8 @@ function renderBase(route: ReturnType<typeof currentRoute>, lib: ReturnType<type
     case 'sortNames': return <SortNameEditor lib={lib} />;
     case 'moods': return <MoodEditor lib={lib} />;
     case 'dates': return <DatesReview lib={lib} />;
+    case 'equipment': return <EquipmentScreen />;
+    case 'about': return <AboutScreen />;
     case 'browse': return <BrowseScreen lib={lib} />;
     default: return <LibraryScreen lib={lib} covered={covered} />;
   }

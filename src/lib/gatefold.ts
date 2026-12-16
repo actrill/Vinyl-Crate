@@ -27,3 +27,14 @@ export function isGatefold(formats: DiscogsFormat[] | undefined, notes?: string 
   if (notes && mentionsGatefold(notes) && !/\b(original|first|other|earlier|later)\b[^.]*gate[\s-]?fold/i.test(notes)) return true;
   return false;
 }
+
+/**
+ * Whether the 3D jacket is a gatefold. It is when Discogs says so, when you
+ * tagged an inside image, or when you marked it yourself (which also lets you
+ * say it isn't). It opens only once there's an inside image; until then the
+ * record screen quietly offers to find one or add a photo.
+ */
+export function gatefoldState(discogs: boolean, manual: boolean | undefined, hasInsideImage: boolean) {
+  const eligible = manual ?? (discogs || hasInsideImage);
+  return { eligible, canOpen: eligible && hasInsideImage, needsImage: eligible && !hasInsideImage };
+}

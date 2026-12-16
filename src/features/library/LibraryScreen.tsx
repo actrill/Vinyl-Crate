@@ -78,7 +78,7 @@ export function LibraryScreen({ lib, covered }: { lib: Library; covered: boolean
       {lib.folders.length > 0 && (
         <div className="library-filter">
           <FolderTabs folders={lib.folders} selected={folder} onSelect={(id) => { if (!session) setFolder(id); }} total={lib.records.length} lib={lib} />
-          <button className="btn session-btn" onClick={() => useSession.getState().set({ setupOpen: true })} disabled={!!session || lib.records.length < 2}>
+          <button className="btn primary session-btn" aria-label="Start a listening session" onClick={() => useSession.getState().set({ setupOpen: true })} disabled={!!session || lib.records.length < 2}>
             <Headphones size={18} aria-hidden /> Session
           </button>
         </div>

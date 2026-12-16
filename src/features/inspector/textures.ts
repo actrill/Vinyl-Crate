@@ -95,12 +95,15 @@ function ageSurface(ctx: CanvasRenderingContext2D, size: number, seed: number) {
   ctx.restore();
 }
 
-export function coverTexture(img: ImageBitmap | null, opts: { seed: number; fallbackTitle: string; fallbackArtist: string; color: string; maxAniso: number }): THREE.CanvasTexture {
-  const [c, ctx] = canvas(COVER_SIZE);
+export function coverTexture(img: ImageBitmap | null, opts: { seed: number; fallbackTitle: string; fallbackArtist: string; color: string; maxAniso: number; size?: number }): THREE.CanvasTexture {
+  const S = opts.size ?? COVER_SIZE;
+  const [c, ctx] = canvas(S);
   if (img) {
-    drawCover(ctx, img, COVER_SIZE);
+    drawCover(ctx, img, S);
   } else {
     // No image: a plain printed jacket with the title.
+    ctx.save();
+    ctx.scale(S / COVER_SIZE, S / COVER_SIZE);
     ctx.fillStyle = opts.color;
     ctx.fillRect(0, 0, COVER_SIZE, COVER_SIZE);
     ctx.fillStyle = '#E9E2D2';
@@ -109,8 +112,9 @@ export function coverTexture(img: ImageBitmap | null, opts: { seed: number; fall
     for (const line of wrapLines(ctx, opts.fallbackTitle, COVER_SIZE - 140).slice(0, 3)) { ctx.fillText(line, 70, y); y += 92; }
     ctx.font = '400 48px Jost, sans-serif';
     ctx.fillText(opts.fallbackArtist, 70, Math.min(960, y + 30));
+    ctx.restore();
   }
-  ageSurface(ctx, COVER_SIZE, opts.seed);
+  ageSurface(ctx, S, opts.seed);
   return finish(c, opts.maxAniso);
 }
 
@@ -152,8 +156,8 @@ export interface LabelInfo { label: string; catno: string; title: string; artist
  * to the paper label), otherwise prints a clean label with the label name,
  * catalogue number and side.
  */
-export function labelTexture(img: ImageBitmap | null, info: LabelInfo, maxAniso: number): THREE.CanvasTexture {
-  const S = LABEL_SIZE;
+export function labelTexture(img: ImageBitmap | null, info: LabelInfo, maxAniso: number, size = LABEL_SIZE, holeFrac = 0.072): THREE.CanvasTexture {
+  const S = size;
   const [c, ctx] = canvas(S);
   ctx.save();
   ctx.beginPath();
@@ -185,7 +189,7 @@ export function labelTexture(img: ImageBitmap | null, info: LabelInfo, maxAniso:
   ctx.restore();
   // Spindle hole edge.
   ctx.fillStyle = 'rgba(0,0,0,0.85)';
-  ctx.beginPath(); ctx.arc(S / 2, S / 2, S * 0.036, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(S / 2, S / 2, (S * holeFrac) / 2, 0, Math.PI * 2); ctx.fill();
   return finish(c, maxAniso);
 }
 
@@ -270,4 +274,89 @@ export function cardboardBump(seed: number): THREE.CanvasTexture {
   t.repeat.set(4, 4);
   t.colorSpace = THREE.NoColorSpace;
   return t;
+}
+
+export interface PrintInfo { label: string; catno: string; title: string; artist: string; color: string; disc?: number; discs?: number }
+
+/**
+ * The printed face of a CD. Uses the disc photo when there is one; otherwise
+ * prints artist, title and catalogue number on a coloured face. The clear
+ * plastic hub (inside `hubFrac` of the radius) is left transparent.
+ */
+export function cdPrintTexture(img: ImageBitmap | null, info: PrintInfo, maxAniso: number, hubFrac: number, size = 1024): THREE.CanvasTexture {
+  const S = size;
+  const [c, ctx] = canvas(S);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(S / 2, S / 2, S / 2, 0, Math.PI * 2);
+  ctx.arc(S / 2, S / 2, (S / 2) * hubFrac, 0, Math.PI * 2, true);
+  ctx.clip();
+  if (img) {
+    drawCover(ctx, img, S, 0.97);
+  } else {
+    const g = ctx.createRadialGradient(S / 2, S / 2, S * 0.1, S / 2, S / 2, S / 2);
+    g.addColorStop(0, info.color);
+    g.addColorStop(1, shadeHex(info.color, 0.8));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, S, S);
+    ctx.fillStyle = '#F5F1E8';
+    ctx.textAlign = 'center';
+    ctx.font = `600 ${S * 0.062}px Jost, sans-serif`;
+    let y = S * 0.2;
+    ctx.fillText(info.artist.slice(0, 32), S / 2, y);
+    ctx.font = `400 ${S * 0.05}px Jost, sans-serif`;
+    y = S * 0.27;
+    for (const line of wrapLines(ctx, info.title, S * 0.6).slice(0, 2)) { ctx.fillText(line, S / 2, y); y += S * 0.058; }
+    ctx.font = `500 ${S * 0.036}px Jost, sans-serif`;
+    ctx.fillText(`${info.label}  ·  ${info.catno}`.slice(0, 48), S / 2, S * 0.8);
+    if (info.discs && info.discs > 1) {
+      ctx.font = `600 ${S * 0.045}px Jost, sans-serif`;
+      ctx.fillText(`Disc ${info.disc ?? 1}`, S * 0.78, S * 0.53);
+    }
+  }
+  ctx.restore();
+  // A thin silver mirror band shows just outside the hub on most CDs.
+  ctx.strokeStyle = 'rgba(210,210,215,0.55)';
+  ctx.lineWidth = S * 0.006;
+  ctx.beginPath(); ctx.arc(S / 2, S / 2, (S / 2) * hubFrac + S * 0.004, 0, Math.PI * 2); ctx.stroke();
+  return finish(c, maxAniso);
+}
+
+/** Cassette J-card or other plain case insert: the cover centre-cropped to an aspect ratio. */
+export function aspectCoverTexture(img: ImageBitmap | null, aspect: number, fallback: { title: string; artist: string; color: string }, maxAniso: number): THREE.CanvasTexture {
+  const H = 1024, W = Math.round(H * aspect);
+  const c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const ctx = c.getContext('2d')!;
+  if (img && aspect < 0.85) {
+    // Tall card (cassette J-card): square art at the top, a printed title band below.
+    const side = Math.min(img.width, img.height);
+    ctx.fillStyle = fallback.color; ctx.fillRect(0, 0, W, H);
+    ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, W, W);
+    ctx.fillStyle = '#F1ECE2';
+    ctx.font = `600 ${W * 0.085}px Jost, sans-serif`;
+    let y = W + (H - W) * 0.36;
+    for (const line of wrapLines(ctx, fallback.title, W * 0.86).slice(0, 2)) { ctx.fillText(line, W * 0.07, y); y += W * 0.1; }
+    ctx.font = `400 ${W * 0.06}px Jost, sans-serif`;
+    ctx.fillText(fallback.artist.slice(0, 30), W * 0.07, y + W * 0.02);
+  } else if (img) {
+    const a = img.width / img.height;
+    let sw = img.width, sh = img.height;
+    if (a > aspect) sw = img.height * aspect; else sh = img.width / aspect;
+    ctx.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, W, H);
+  } else {
+    ctx.fillStyle = fallback.color; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#E9E2D2';
+    ctx.font = `600 ${W * 0.1}px Jost, sans-serif`;
+    let y = H * 0.6;
+    for (const line of wrapLines(ctx, fallback.title, W * 0.84).slice(0, 3)) { ctx.fillText(line, W * 0.08, y); y += W * 0.11; }
+    ctx.font = `400 ${W * 0.06}px Jost, sans-serif`;
+    ctx.fillText(fallback.artist, W * 0.08, y + W * 0.03);
+  }
+  return finish(c, maxAniso);
+}
+
+function shadeHex(hex: string, f: number): string {
+  const col = new THREE.Color(hex).multiplyScalar(f);
+  return `#${col.getHexString()}`;
 }

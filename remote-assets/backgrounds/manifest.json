@@ -1,0 +1,104 @@
+{
+  "cafe": [
+    {
+      "id": "comfy_cafe",
+      "file": "cafe-comfy_cafe.webp",
+      "env": "cafe-comfy_cafe-env.jpg",
+      "tint": "#9e9c9a",
+      "name": "Comfy Caf\u00e9",
+      "authors": [
+        "Sergej Majboroda"
+      ],
+      "source": "https://polyhaven.com/a/comfy_cafe",
+      "license": "CC0 1.0",
+      "yaw": -58,
+      "pitch": -12,
+      "fov": 90
+    }
+  ],
+  "bookstore": [
+    {
+      "id": "decor_shop",
+      "file": "bookstore-decor_shop.webp",
+      "env": "bookstore-decor_shop-env.jpg",
+      "tint": "#9b8d7e",
+      "name": "Decor Shop",
+      "authors": [
+        "Sergej Majboroda"
+      ],
+      "source": "https://polyhaven.com/a/decor_shop",
+      "license": "CC0 1.0",
+      "yaw": 97,
+      "pitch": -12,
+      "fov": 90
+    }
+  ],
+  "warehouse": [
+    {
+      "id": "empty_warehouse_01",
+      "file": "warehouse-empty_warehouse_01.webp",
+      "env": "warehouse-empty_warehouse_01-env.jpg",
+      "tint": "#868276",
+      "name": "Empty Warehouse 01",
+      "authors": [
+        "Sergej Majboroda"
+      ],
+      "source": "https://polyhaven.com/a/empty_warehouse_01",
+      "license": "CC0 1.0",
+      "yaw": 112,
+      "pitch": -8,
+      "fov": 90
+    }
+  ],
+  "livingroom": [
+    {
+      "id": "lythwood_lounge",
+      "file": "livingroom-lythwood_lounge.webp",
+      "env": "livingroom-lythwood_lounge-env.jpg",
+      "tint": "#c2a964",
+      "name": "Lythwood Lounge",
+      "authors": [
+        "Greg Zaal"
+      ],
+      "source": "https://polyhaven.com/a/lythwood_lounge",
+      "license": "CC0 1.0",
+      "yaw": -140,
+      "pitch": -12,
+      "fov": 90
+    }
+  ],
+  "study": [
+    {
+      "id": "poly_haven_studio",
+      "file": "study-poly_haven_studio.webp",
+      "env": "study-poly_haven_studio-env.jpg",
+      "tint": "#998676",
+      "name": "Poly Haven Studio",
+      "authors": [
+        "Greg Zaal"
+      ],
+      "source": "https://polyhaven.com/a/poly_haven_studio",
+      "license": "CC0 1.0",
+      "yaw": -125,
+      "pitch": -12,
+      "fov": 90
+    }
+  ],
+  "christmas": [
+    {
+      "id": "christmas_photo_studio_04",
+      "file": "christmas-christmas_photo_studio_04.webp",
+      "env": "christmas-christmas_photo_studio_04-env.jpg",
+      "tint": "#908b84",
+      "name": "Christmas Photo Studio 04",
+      "authors": [
+        "Sergej Majboroda"
+      ],
+      "source": "https://polyhaven.com/a/christmas_photo_studio_04",
+      "license": "CC0 1.0",
+      "yaw": -158,
+      "pitch": -12,
+      "fov": 90
+    }
+  ]
+}

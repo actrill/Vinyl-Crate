@@ -75,8 +75,10 @@ export interface PlayableTrack {
   side: string;
   /** The face of a single disc that side lives on: A, C, E… → 'A'; B, D, F… → 'B'. */
   face: 'A' | 'B';
-  /** 1-based disc number (sides C/D are disc 2). */
+  /** 1-based disc number (sides C/D are disc 2; CD positions "2-1" are disc 2). */
   disc: number;
+  /** 1-based track number on its disc (what a CD player shows). */
+  trackNo: number;
 }
 
 /** The Discogs track objects that can be played, in order (headings removed, index tracks expanded). */
@@ -87,17 +89,31 @@ export function flattenTracks(list: DiscogsTrack[] | undefined): DiscogsTrack[] 
 }
 
 /** Flatten a Discogs tracklist into playable tracks with sides. */
-export function playableTracks(list: DiscogsTrack[] | undefined): PlayableTrack[] {
+export function playableTracks(list: DiscogsTrack[] | undefined, opts: { cd?: boolean } = {}): PlayableTrack[] {
   const flat = flattenTracks(list);
+  if (opts.cd) {
+    // CDs have one playing face; multi-disc sets number tracks "1-1", "2-3" or "CD2-3".
+    const perDisc = new Map<number, number>();
+    return flat.map((t, i) => {
+      const m = t.position.match(/^(?:CD|Disc\s*)?(\d+)[-.]\d+/i);
+      const disc = m ? Number(m[1]) : 1;
+      const trackNo = (perDisc.get(disc) ?? 0) + 1;
+      perDisc.set(disc, trackNo);
+      return { index: i, position: t.position, title: t.title, duration: t.duration, seconds: durationSeconds(t.duration) || null, side: `CD${disc}`, face: 'A', disc, trackNo };
+    });
+  }
   const lettered = flat.every((t) => /^[A-Za-z]/.test(t.position));
   const half = Math.ceil(flat.length / 2);
+  const perSide = new Map<string, number>();
   return flat.map((t, i) => {
     const side = lettered ? t.position.match(/^([A-Za-z])/)![1]!.toUpperCase() : i < half ? 'A' : 'B';
     const n = side.charCodeAt(0) - 65;
+    const trackNo = (perSide.get(side) ?? 0) + 1;
+    perSide.set(side, trackNo);
     return {
       index: i, position: t.position, title: t.title, duration: t.duration,
       seconds: durationSeconds(t.duration) || null, side,
-      face: n % 2 === 0 ? 'A' : 'B', disc: Math.floor(n / 2) + 1,
+      face: n % 2 === 0 ? 'A' : 'B', disc: Math.floor(n / 2) + 1, trackNo,
     };
   });
 }

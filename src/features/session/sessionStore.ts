@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { db, type SessionRecord } from '../../db/db';
 import type { RecordView } from '../../db/records';
 
-export interface SessionConfig { count: number; scope: number; scopeName: string; mood: string | null; fill: boolean }
+export interface SessionConfig { count: number; scope: number; scopeName: string; mood: string | null; fill: boolean; media?: 'all' | 'vinyl' | 'cd' }
 
 export interface ActiveSession {
   config: SessionConfig;

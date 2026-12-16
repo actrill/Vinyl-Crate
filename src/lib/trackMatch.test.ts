@@ -3,7 +3,7 @@ import type { PlayableTrack } from './groove';
 import { albumOffset, matchVideosToTracks, normalizeTitle, parseTimestamps, titleScore, youtubeId } from './trackMatch';
 
 const track = (index: number, title: string, seconds: number | null, side = 'A'): PlayableTrack => ({
-  index, position: `${side}${index + 1}`, title, duration: '', seconds, side, face: side === 'A' ? 'A' : 'B', disc: 1,
+  index, position: `${side}${index + 1}`, title, duration: '', seconds, side, face: side === 'A' ? 'A' : 'B', disc: 1, trackNo: index + 1,
 });
 const yt = (id: string) => `https://www.youtube.com/watch?v=${id}`;
 

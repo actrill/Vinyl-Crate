@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useMemo } from 'react';
 import type { DiscogsCustomField, DiscogsRelease } from '../api/types';
 import { resolveOriginalDate, type OriginalDate } from '../lib/anniversary';
+import { detectFormat, type MediaFormat } from '../lib/media';
 import { formatArtists, folderDisplayName } from '../lib/format';
 import { computeShelf, type ShelfPosition } from '../lib/shelf';
 import { defaultSortName } from '../lib/sortName';
@@ -23,6 +24,8 @@ export interface RecordView {
   label: string;
   catno: string;
   formatSummary: string;
+  /** What physical thing this is (vinyl LP/7"/10", CD and its packaging, cassette, box set). */
+  fmt: MediaFormat;
   genres: string[];
   styles: string[];
   coverUrl: string;
@@ -111,6 +114,7 @@ export function buildLibrary(
       label: label?.name.replace(/\s+\(\d+\)$/, '') ?? '',
       catno: label?.catno ?? '',
       formatSummary: formatSummary(rel, it),
+      fmt: detectFormat(rel?.formats ?? it.basic.formats),
       genres: rel?.genres ?? it.basic.genres,
       styles: rel?.styles ?? it.basic.styles,
       coverUrl: coverFor(rel, local) ?? it.basic.cover,
@@ -147,6 +151,9 @@ function externalDate(l: DateLookupRow | undefined) {
 
 /** Image chosen by the user for a role, else a reasonable guess. */
 export function imageForRole(rel: DiscogsRelease | undefined, local: LocalRow | undefined, role: ImageRole): string | undefined {
+  // Your photos and Cover Art Archive images you tagged win: tags are unique.
+  const extra = local?.extraImages?.find((x) => x.role === role && role !== 'other' && role !== 'insert');
+  if (extra) return extra.url;
   const imgs = rel?.images ?? [];
   if (!imgs.length) return undefined;
   const roles = local?.imageRoles;
@@ -191,9 +198,11 @@ export function isSpread(i: { width: number; height: number }): boolean {
 export function roleOfImage(rel: DiscogsRelease | undefined, local: LocalRow | undefined, index: number): ImageRole {
   const explicit = local?.imageRoles?.[index];
   if (explicit) return explicit;
+  // A guess never shows a tag that one of your added images already has.
+  const taken = new Set((local?.extraImages ?? []).map((x) => x.role));
   const imgs = rel?.images ?? [];
   for (const role of ['front', 'back', 'labelA', 'labelB', 'gatefoldSpread'] as const) {
-    if (imgs[index] && guessImage(imgs, role) === imgs[index]) return role;
+    if (imgs[index] && guessImage(imgs, role) === imgs[index] && !taken.has(role)) return role;
   }
   return 'other';
 }
@@ -239,6 +248,7 @@ export function browseView(rel: DiscogsRelease, masterYear: number | null, maste
     pressingYear: rel.year || null,
     original: resolveOriginalDate({ releaseReleased: rel.released, releaseYear: rel.year || null, masterYear, masterMainReleased }),
     label: label?.name.replace(/\s+\(\d+\)$/, '') ?? '', catno: label?.catno ?? '',
+    fmt: detectFormat(formats),
     formatSummary: [...new Set(formats.flatMap((f) => [...(f.descriptions ?? []), ...(f.text ? [f.text] : [])]))].join(', '),
     genres: rel.genres ?? [], styles: rel.styles ?? [],
     coverUrl: guessImage(rel.images ?? [], 'front')?.uri ?? '',
@@ -251,4 +261,18 @@ export function browseView(rel: DiscogsRelease, masterYear: number | null, maste
 
 export function shelfSentence(r: Pick<RecordView, 'folderName' | 'shelf'>): string {
   return `${folderDisplayName(r.folderName)}, slot ${r.shelf.slot} of ${r.shelf.of}`;
+}
+
+/** Every image of a release with where it came from, for the Images sheet and inserts. */
+export interface SourcedImage { key: string; url: string; source: 'discogs' | 'caa' | 'photo'; role: ImageRole; note?: string; width?: number; height?: number }
+
+export function allImages(rel: DiscogsRelease | undefined, local: LocalRow | undefined): SourcedImage[] {
+  const discogs = (rel?.images ?? []).map((img, i): SourcedImage => ({ key: `d${i}`, url: img.uri, source: 'discogs', role: roleOfImage(rel, local, i), width: img.width, height: img.height }));
+  const extra = (local?.extraImages ?? []).map((x): SourcedImage => ({ key: `x${x.id}`, url: x.url, source: x.source, role: x.role, note: x.note }));
+  return [...discogs, ...extra];
+}
+
+/** Images tagged Insert, in order (Discogs first, then archive and your photos). */
+export function insertImages(rel: DiscogsRelease | undefined, local: LocalRow | undefined): string[] {
+  return allImages(rel, local).filter((i) => i.role === 'insert').map((i) => i.url);
 }
