@@ -30,12 +30,18 @@ function useRowHeight(): number {
  * sleeves mid-scroll. So opacity is held at 0 by framer itself and the shared-
  * layout crossfade is off.
  */
+export const HANDOFF_MOTION = {
+  layoutCrossfade: false,
+  initial: { opacity: 0 },
+  animate: { opacity: 0 },
+  exit: { opacity: 0 },
+  transition: { type: 'spring', stiffness: 380, damping: 38, opacity: { duration: 0 } },
+} as const;
+
 function HandOff({ r, size, rowHeight }: { r: RecordView; size: number; rowHeight: number }) {
   return (
-    <motion.div layoutId={`cover-${r.instanceId}`} layoutCrossfade={false} className="cover shelf-handoff" aria-hidden
-      initial={{ opacity: 0 }} animate={{ opacity: 0 }} exit={{ opacity: 0 }}
-      style={{ width: size, height: size, top: (rowHeight - size) / 2, left: `calc(50% - ${size / 2}px)` }}
-      transition={{ type: 'spring', stiffness: 380, damping: 38, opacity: { duration: 0 } }} />
+    <motion.div layoutId={`cover-${r.instanceId}`} {...HANDOFF_MOTION} className="cover shelf-handoff" aria-hidden
+      style={{ width: size, height: size, top: (rowHeight - size) / 2, left: `calc(50% - ${size / 2}px)` }} />
   );
 }
 
